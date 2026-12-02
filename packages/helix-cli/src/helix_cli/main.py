@@ -400,7 +400,12 @@ def export_cmd(
 def verify(file: str) -> None:
     """Verify a .dna signature and integrity (no passphrase needed)."""
     eng = _engine()
-    v = eng.verify_strand(file)
+    try:
+        v = eng.verify_strand(file)
+    except (ValueError, RuntimeError) as exc:
+        eng.close()
+        console.print(f"[red]{exc}[/]")
+        raise typer.Exit(1)
     sig = "[green]valid[/]" if v["signature_valid"] else "[red]INVALID[/]"
     dbh = "[green]valid[/]" if v["db_hash_valid"] else "[red]INVALID[/]"
     console.print(f"signature: {sig}   integrity hash: {dbh}")
@@ -420,6 +425,7 @@ def import_cmd(
     try:
         res = eng.import_strand(file, passphrase=passphrase, as_strand=as_strand, replace=replace)
     except (ValueError, RuntimeError) as exc:
+        eng.close()
         console.print(f"[red]{exc}[/]")
         raise typer.Exit(1)
     m = res["manifest"]

@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import tempfile
 import zipfile
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -90,10 +91,21 @@ def export_dna(
 
 
 def read_manifest(path: Path) -> tuple[Manifest, bytes, bytes]:
-    with zipfile.ZipFile(path, "r") as z:
-        manifest = Manifest.from_dict(json.loads(z.read(M_MANIFEST)))
-        sig = z.read(M_SIG)
-        db_ct = z.read(M_DB)
+    try:
+        with zipfile.ZipFile(path, "r") as z:
+            manifest = Manifest.from_dict(json.loads(z.read(M_MANIFEST)))
+            sig = z.read(M_SIG)
+            db_ct = z.read(M_DB)
+    except (
+        zipfile.BadZipFile,
+        KeyError,
+        zlib.error,
+        EOFError,
+        ValueError,
+        TypeError,
+        AttributeError,
+    ) as exc:
+        raise ValueError(f"not a valid .dna strand: {exc}") from exc
     return manifest, sig, db_ct
 
 

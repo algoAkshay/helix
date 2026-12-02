@@ -227,3 +227,84 @@ def test_verify_merkle_detects_content_mismatch(tmp_path):
     manifest.merkle_root = "00" * 32  # doctor the expected root
     with pytest.raises(ValueError):
         _verify_merkle(dest, manifest)
+
+
+def test_corrupted_dna_raises_clean_value_error(tmp_path):
+    eng = _engine(tmp_path)
+    eng.remember("a durable fact for corruption checks", scope="project:ops")
+    valid = tmp_path / "valid.dna"
+    eng.export_strand(str(valid), passphrase=PW)
+
+    # (d) Valid file verifies cleanly.
+    v_ok = eng.verify_strand(str(valid))
+    assert v_ok["signature_valid"] is True
+    assert v_ok["db_hash_valid"] is True
+
+    raw = bytearray(valid.read_bytes())
+
+    # (a) Flip one byte mid-file.
+    flipped = tmp_path / "flipped.dna"
+    bad_bytes = bytearray(raw)
+    bad_bytes[len(bad_bytes) // 2] ^= 0xFF
+    flipped.write_bytes(bytes(bad_bytes))
+    with pytest.raises(ValueError, match="not a valid .dna strand") as exc_info:
+        eng.verify_strand(str(flipped))
+    assert exc_info.value.__cause__ is not None
+
+    # (b) Truncated file.
+    truncated = tmp_path / "truncated.dna"
+    truncated.write_bytes(bytes(raw[: len(raw) // 2]))
+    with pytest.raises(ValueError, match="not a valid .dna strand"):
+        eng.verify_strand(str(truncated))
+
+    # (c) A text file renamed .dna.
+    text_dna = tmp_path / "text.dna"
+    text_dna.write_text("definitely not a zip strand\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="not a valid .dna strand"):
+        eng.verify_strand(str(text_dna))
+    with pytest.raises(ValueError, match="not a valid .dna strand"):
+        eng.import_strand(str(text_dna), passphrase=PW, as_strand="bad")
+
+    # Missing required archive member raises clean ValueError with KeyError cause.
+    missing_member = tmp_path / "missing_sig.dna"
+    with zipfile.ZipFile(valid, "r") as zin, zipfile.ZipFile(missing_member, "w") as zout:
+        zout.writestr("manifest.json", zin.read("manifest.json"))
+        zout.writestr("strand.db.enc", zin.read("strand.db.enc"))
+    with pytest.raises(ValueError, match="not a valid .dna strand") as missing_exc:
+        eng.verify_strand(str(missing_member))
+    assert isinstance(missing_exc.value.__cause__, KeyError)
+
+    eng.close()
+
+
+def test_cli_verify_and_import_corrupted_dna(tmp_path, monkeypatch):
+    pytest.importorskip("typer")
+    from helix_cli.main import app
+    from typer.testing import CliRunner
+
+    monkeypatch.setenv("HELIX_HOME", str(tmp_path))
+    monkeypatch.setenv("HELIX_PASSPHRASE", PW)
+
+    eng = _engine(tmp_path)
+    eng.remember("a durable fact for cli checks", scope="project:ops")
+    good = tmp_path / "good.dna"
+    eng.export_strand(str(good), passphrase=PW)
+    eng.close()
+
+    bad = tmp_path / "bad.dna"
+    data = bytearray(good.read_bytes())
+    data[len(data) // 2] ^= 0xFF
+    bad.write_bytes(bytes(data))
+
+    runner = CliRunner()
+    v_res = runner.invoke(app, ["verify", str(bad)])
+    assert v_res.exit_code != 0
+    assert "Traceback" not in v_res.output
+    assert "not a valid .dna strand" in v_res.output
+    assert len(v_res.output.strip().splitlines()) == 1
+
+    i_res = runner.invoke(app, ["import", str(bad), "--as", "bad"])
+    assert i_res.exit_code != 0
+    assert "Traceback" not in i_res.output
+    assert "not a valid .dna strand" in i_res.output
+    assert len(i_res.output.strip().splitlines()) == 1
