@@ -1,0 +1,18 @@
+# Code owners — auto-requested for review on matching paths.
+# Docs: https://docs.github.com/articles/about-code-owners
+
+# Default owner for everything
+*                       @algoakshay
+
+# Specs & decisions: review carefully (spec-first invariant)
+/docs/                  @algoakshay
+/DECISIONS.md           @algoakshay
+/CLAUDE.md              @algoakshay
+
+# Security-sensitive: crypto, redaction, the .dna format
+/packages/helix-core/src/helix_core/strand/      @algoakshay
+/packages/helix-core/src/helix_core/redaction.py @algoakshay
+/SECURITY.md            @algoakshay
+
+# Release & CI
+/.github/workflows/     @algoakshay
