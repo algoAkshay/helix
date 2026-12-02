@@ -22,6 +22,38 @@ UPDATE_THRESHOLD = 0.82  # same subject, refine/supersede
 GRAY_LOW = 0.65  # below DUP and around UPDATE: ambiguous -> ask the LLM if available (ADR-034)
 
 _NEGATION = re.compile(r"\b(no longer|not|instead|now use|switched to|deprecated|don'?t)\b", re.I)
+_REPLACEMENT = re.compile(
+    r"\b(no longer|now uses?|switched (?:to|from)|moved (?:to|from)|"
+    r"migrated (?:to|from)|replaced (?:by|with)|instead of|used to)\b",
+    re.IGNORECASE,
+)
+_SUBJECT_TOKEN = re.compile(r"[a-z0-9_]+")
+_SUBJECT_STOPWORDS = frozenset(
+    {
+        "with",
+        "that",
+        "this",
+        "from",
+        "have",
+        "will",
+        "using",
+        "used",
+        "uses",
+        "now",
+        "longer",
+        "instead",
+        "switched",
+        "moved",
+        "migrated",
+        "replaced",
+        "into",
+        "they",
+        "them",
+        "their",
+        "were",
+        "been",
+    }
+)
 # Types that hold at most one current value per scope -> a near-match is a supersession.
 _SINGLETON = {"identity"}
 _VERDICTS = {"duplicate", "update", "contradict", "distinct"}
@@ -79,12 +111,33 @@ def consolidate(
             return _supersede(store, best, candidate, embedding, provenance, now, best_sim)
         return _update(store, best, candidate, embedding, provenance, now, best_sim)
 
+    # Explicit replacement phrasing in the gray band with a shared subject token.
+    if (
+        best
+        and same_type
+        and best_sim >= GRAY_LOW
+        and _REPLACEMENT.search(candidate.content)
+        and _shares_subject(candidate.content, best.content)
+    ):
+        return _supersede(store, best, candidate, embedding, provenance, now, best_sim)
+
     # Weakly-similar but contradictory (gray band, no confident resolution): keep BOTH and
     # surface the conflict rather than silently picking a winner (v2 plan §1.5).
     res = _add(store, candidate, embedding, provenance, now)
     if best and same_type and best_sim >= GRAY_LOW and _contradiction_signal(candidate, best):
         _flag_conflict(store, res.memory_id, best.id, best_sim)
     return res
+
+
+def _shares_subject(a: str, b: str) -> bool:
+    """Return True if two texts share at least one meaningful >=4-char subject token."""
+    toks_a = {
+        t for t in _SUBJECT_TOKEN.findall(a.lower()) if len(t) >= 4 and t not in _SUBJECT_STOPWORDS
+    }
+    toks_b = {
+        t for t in _SUBJECT_TOKEN.findall(b.lower()) if len(t) >= 4 and t not in _SUBJECT_STOPWORDS
+    }
+    return bool(toks_a & toks_b)
 
 
 def _contradiction_signal(candidate: CandidateFact, best: Memory) -> bool:
