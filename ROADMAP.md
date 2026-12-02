@@ -14,7 +14,7 @@ Phased plan from a working wedge to a platform. Each phase is shippable on its o
 preserves the invariants: **local-first, user-owns-memory, $0 default, MCP interface.**
 Dates are intentionally omitted; phases gate on exit criteria, not calendar.
 
-> Legend: ☐ todo · ◐ in progress · ☑ done. Everything is ☐ today (pre-alpha, spec stage).
+> Legend: ☐ todo · ◐ in progress · ☑ done.
 
 ---
 
@@ -45,7 +45,7 @@ The smallest thing that delivers the core value with zero cost and no network.
 - ☑ `helix-cli`: `init`, `add`, `search`, `list`, `context`, `forget`, `relate`, `maintain`, `doctor`
 
 **Exit:** ✅ a user can store and recall personal/project facts locally, for free, offline.
-31 tests pass; verified via CLI + SDK quickstart.
+188 tests pass (3 skipped); verified via CLI + SDK quickstart.
 
 ---
 

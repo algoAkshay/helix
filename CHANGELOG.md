@@ -7,7 +7,7 @@ this project aims for [Semantic Versioning](https://semver.org).
 
 From a July-2026 frontier sweep (agent-memory survey + preprints, long-horizon coding benchmarks,
 context-engineering/compaction, on-device embeddings) → [`docs/V3_PLAN.md`](docs/V3_PLAN.md),
-ADR-038. Additive, $0/offline, 175 tests; ruff + black + mypy clean.
+ADR-038. Additive, $0/offline, 188 tests (3 skipped); ruff + black + mypy clean.
 
 ### Added — compounding memory
 - **Outcome-driven credit assignment for every fact** (`Engine.record_outcome` / SDK
@@ -44,6 +44,11 @@ ADR-038. Additive, $0/offline, 175 tests; ruff + black + mypy clean.
   end — `knowledge_freshness`, `skill_reuse`, `temporal_accuracy` (all floored at 1.0) and
   `avg_reliability` (≥0.5). `EVOLUTION_FLOORS` is enforced by the test suite, so a regression fails
   the build (v3 plan §4.2/§4.3).
+
+### Fixed
+- Pin `mcp>=1.0,<2` in `helix-mcp` and CI to prevent `mcp` 2.x import breakage.
+- Deterministically supersede prior facts on explicit replacement phrasing (`no longer`, `now use`, `switched to/from`, `moved to/from`, `migrated to/from`, `replaced by/with`, `instead of`, `used to`) when in the gray similarity band with a shared subject token.
+- Catch corrupted or missing-member `.dna` archives in `codec.py` (`ValueError` preserving `__cause__`) and exit cleanly with a one-line error in `helix verify` and `helix import`.
 
 ## [0.1.1] — 2026-06-20
 

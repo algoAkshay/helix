@@ -22,7 +22,7 @@ One memory. Every agent. Owned by you.
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![local-first](https://img.shields.io/badge/local--first-yes-brightgreen)
 ![cost](https://img.shields.io/badge/default%20cost-%240%2Fmo-brightgreen)
-![tests](https://img.shields.io/badge/tests-183%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-188%20passing-brightgreen)
 ![version](https://img.shields.io/badge/version-0.1.1--alpha-blue)
 
 </div>
