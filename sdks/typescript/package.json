@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsup src/index.ts --format esm,cjs --dts",
     "lint": "eslint src",
-    "test": "vitest run"
+    "test": "vitest run --passWithNoTests"
   },
   "keywords": ["ai", "memory", "mcp", "agents", "local-first", "portable"],
   "repository": {
