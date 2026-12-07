@@ -78,6 +78,8 @@ class S3Backend:
 
     def __init__(self, uri: str) -> None:
         parsed = urlparse(uri)
+        if not parsed.netloc:
+            raise ValueError(f"S3 URI must include a bucket name: {uri!r}")
         self.bucket = parsed.netloc
         self.prefix = parsed.path.strip("/")
 
@@ -106,12 +108,25 @@ class S3Backend:
 
     def list(self) -> list[str]:
         client = self._client()
-        resp = client.list_objects_v2(Bucket=self.bucket, Prefix=self.prefix)
-        return [
-            obj["Key"].rsplit("/", 1)[-1]
-            for obj in resp.get("Contents", [])
-            if obj["Key"].endswith(".dna")
-        ]
+        list_prefix = f"{self.prefix}/" if self.prefix else ""
+        names: list[str] = []
+        token: str | None = None
+        while True:
+            kwargs: dict[str, str] = {"Bucket": self.bucket, "Prefix": list_prefix}
+            if token is not None:
+                kwargs["ContinuationToken"] = token
+            resp = client.list_objects_v2(**kwargs)
+            for obj in resp.get("Contents", []):
+                key = obj["Key"]
+                rel = key[len(list_prefix) :] if list_prefix else key
+                if rel.endswith(".dna") and "/" not in rel:
+                    names.append(rel)
+            if not resp.get("IsTruncated"):
+                break
+            token = resp.get("NextContinuationToken")
+            if not token:
+                break
+        return sorted(names)
 
 
 def backend_from_uri(uri: str) -> SyncBackend:
