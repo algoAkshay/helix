@@ -1,9 +1,11 @@
 name: Docs
 
+# Primary docs hosting uses Cloudflare Pages Git integration:
+#   Build command: pip install -r requirements-docs.txt && mkdocs build
+#   Output directory: site
+# Kept manual-only (workflow_dispatch) here to avoid conflicting automatic
+# pushes to the gh-pages branch when pushing to main.
 on:
-  push:
-    branches: [main]
-    paths: ["docs/**", "mkdocs.yml", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
 jobs:
@@ -19,7 +21,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install MkDocs
-        run: pip install mkdocs-material
+        run: pip install -r requirements-docs.txt
 
       - name: Build & deploy site
         run: mkdocs gh-deploy --force

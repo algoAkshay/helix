@@ -11,7 +11,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.12"]
+        include:
+          # Pure-stdlib (no numpy) on both supported Python versions, plus [fast] numpy leg on 3.12
+          - python: "3.11"
+            extra: ""
+            check_style: false
+          - python: "3.12"
+            extra: ""
+            check_style: true
+          - python: "3.12"
+            extra: "numpy>=1.26"
+            check_style: false
     steps:
       - uses: actions/checkout@v4
 
@@ -21,21 +31,80 @@ jobs:
 
       - name: Install dev + runtime deps
         # The $0/offline core needs no third-party deps, but the optional features
-        # (.dna crypto, MCP server) and the dev tools do. fastembed is intentionally
-        # omitted so the suite stays fast and offline (its tests skip).
+        # (.dna crypto, MCP server, optional [fast] numpy) and the dev tools do.
+        # fastembed is intentionally omitted so the suite stays fast and offline (its tests skip).
         # Tool versions are pinned so format/lint/type checks are reproducible (no drift).
-        run: pip install pytest pytest-cov "ruff==0.15.17" "black==26.5.1" "mypy==2.1.0" pynacl "mcp>=1.0,<2" typer rich
+        run: pip install pytest pytest-cov "ruff==0.15.17" "black==26.10.1" "mypy==2.1.0" pynacl "mcp>=1.0,<2" typer rich ${{ matrix.extra }}
 
       - name: Ruff (lint)
+        if: matrix.check_style
         run: ruff check packages conftest.py
 
       - name: Black (format check)
+        if: matrix.check_style
         run: black --check packages conftest.py examples
 
       - name: Mypy (types)
+        if: matrix.check_style
         run: mypy packages/helix-core/src packages/helix-cli/src packages/helix-mcp/src packages/helix-sdk-python/src
 
       - name: Pytest
         env:
           HELIX_EMBEDDINGS_PROVIDER: hashing # hermetic, offline, no model download
         run: pytest -p no:cacheprovider --cov=packages --cov-report=term-missing
+
+      - name: Dependency audit (non-blocking)
+        if: matrix.check_style
+        continue-on-error: true
+        run: |
+          pip install pip-audit
+          pip-audit
+
+  windows-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test + runtime deps
+        run: pip install pytest pytest-cov pynacl "mcp>=1.0,<2" typer rich
+
+      - name: Pytest (Windows 3.12)
+        env:
+          HELIX_EMBEDDINGS_PROVIDER: hashing
+        run: pytest -p no:cacheprovider
+
+  node-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # No package-lock.json files are tracked in the JS/TS packages, so use npm install (not npm ci).
+      - name: TypeScript SDK (install, typecheck, test, build)
+        working-directory: sdks/typescript
+        run: |
+          npm install --no-package-lock
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Dashboard (install, typecheck, build)
+        working-directory: apps/dashboard
+        run: |
+          npm install --no-package-lock
+          npx tsc --noEmit
+          npm run build
+
+      - name: VS Code extension (install, typecheck, compile)
+        working-directory: editors/vscode
+        run: |
+          npm install --no-package-lock
+          npx tsc --noEmit -p ./
+          npm run compile
