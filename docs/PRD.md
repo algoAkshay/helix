@@ -1,7 +1,7 @@
 # Helix — Product Requirements Document (PRD)
 
 **Status:** Draft v1 · **Owner:** Founding team · **Last updated:** 2026-06-18
-**Related:** [TSD](TSD.md) · [System Architecture](SYSTEM_ARCHITECTURE.md) · [Competitive Analysis](COMPETITIVE_ANALYSIS.md) · [Business](BUSINESS.md) · [Evaluation](EVALUATION.md) · [Research Survey](RESEARCH.md) · [Decisions](../DECISIONS.md) · [Roadmap](../ROADMAP.md)
+**Related:** [TSD](TSD.md) · [System Architecture](SYSTEM_ARCHITECTURE.md) · [Competitive Analysis](COMPETITIVE_ANALYSIS.md) · [Business](BUSINESS.md) · [Evaluation](EVALUATION.md) · [Research Survey](RESEARCH.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) · [Roadmap](https://github.com/algoAkshay/helix/blob/main/ROADMAP.md)
 
 ---
 
@@ -129,7 +129,7 @@ serve them later via the optional team/cloud layer — not at launch.
 
 ### Non-goals (v1)
 - N1. No hosted multi-tenant SaaS, billing, or org admin console.
-- N2. No decentralized/blockchain storage (designed-for, not built — [ADR-010](../DECISIONS.md)).
+- N2. No decentralized/blockchain storage (designed-for, not built — [ADR-010](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)).
 - N3. No automatic, silent capture of *everything* — ingestion is user-routed and explicit.
 - N4. No mobile app. No browser extension at launch (later).
 - N5. Not a general RAG-over-documents product; Helix is *memory about the user/projects*,
@@ -274,7 +274,7 @@ explicitly share. See [Security Model](SECURITY_MODEL.md).)
 - **Loops:** the `.dna` *merge*/share flow is inherently viral inside teams — onboarding a
   teammate means handing them a strand.
 
-**Business model (open-core, later — [ADR-009](../DECISIONS.md)):** the engine, CLI, MCP
+**Business model (open-core, later — [ADR-009](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)):** the engine, CLI, MCP
 server, and SDKs stay free/Apache-2.0 forever. Revenue comes from optional layers that don't
 compromise local-first: encrypted **team sync**, hosted backup, org policy/audit, and
 managed cloud for non-technical users. We never charge to *read your own memory.*
@@ -291,7 +291,7 @@ managed cloud for non-technical users. We never charge to *read your own memory.
 | Merge/conflict resolution is hard & error-prone | High | Med | CRDT-style rules + provenance + LLM tie-break + always-reversible (rollback); never auto-destroy data |
 | Incumbents (OpenAI/Anthropic) ship portable memory | Low–Med | High | They won't make it local-first/vendor-neutral by default; lean into ownership + coding depth + open ecosystem |
 | Scope explosion (this is a big project) | High | Med | Spec-first, phased roadmap, $0/local invariants as guardrails; ship the wedge before the platform |
-| Trademark "Helix" conflict | Med | Low | Name-check before public launch; rename is a find-replace + ADR ([ADR-002](../DECISIONS.md)) |
+| Trademark "Helix" conflict | Med | Low | Name-check before public launch; rename is a find-replace + ADR ([ADR-002](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)) |
 | Secret leakage into a strand | Low | High | Secret redaction at ingest; never store raw transcripts; security model + tests |
 
 ---
@@ -304,7 +304,7 @@ managed cloud for non-technical users. We never charge to *read your own memory.
 - How much to auto-scope to the current repo vs. a global profile by default?
 - Team sync trust model: bring-your-own-storage (S3/Drive) vs. a thin hosted relay first?
 
-Decisions to these will be logged in [`DECISIONS.md`](../DECISIONS.md) as they're made.
+Decisions to these will be logged in [`DECISIONS.md`](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) as they're made.
 
 ---
 

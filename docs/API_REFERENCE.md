@@ -1,9 +1,9 @@
 # Helix — API Reference (MCP · Daemon · SDK)
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD](TSD.md) · [MCP Integration](MCP_INTEGRATION.md) · [Decisions](../DECISIONS.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD](TSD.md) · [MCP Integration](MCP_INTEGRATION.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
 Helix is a local-first, coding-agent-first, portable, `$0`-by-default AI memory layer. It exposes memory to agents over the **Model Context Protocol (MCP)**, ships a CLI and Python/TS SDKs, and runs as a single local daemon. This document is the canonical reference for the **MCP tool surface**, the **local Daemon REST API**, and the **SDKs**.
 
-> Design authority: **ADR-023** (MCP architecture — daemon + stdio shim, ~5 tools, token budget) and **ADR-024** (security posture). See [Decisions](../DECISIONS.md).
+> Design authority: **ADR-023** (MCP architecture — daemon + stdio shim, ~5 tools, token budget) and **ADR-024** (security posture). See [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md).
 
 ---
 
@@ -327,67 +327,36 @@ All `GET`/`POST` requests are subject to the same **`Origin` validation** as the
 ```python
 from helix import Helix
 
-mem = Helix()  # connects to local daemon at 127.0.0.1:7878 (or HELIX_URL)
+### 5.1 Python SDK (`helix-dna-sdk`, `v0.1.1`)
 
-mem.write("Auth client retries 3x with jitter", kind="decision",
-          idempotency_key="write-001")
-
-hits = mem.search("retry policy", limit=5,
-                  response_format="concise", max_tokens=1200)
-
-pack = mem.context("debug the auth retry storm", max_tokens=4000)
-print(pack.context, pack.citations)
-
-m = mem.get("mem_2026-06-18_auth-retry_a1b2", response_format="detailed")
-mem.forget(m.id, mode="tombstone")
-mem.relate(m.id, "mem_..._b3", rel="supersedes")
-```
-
-Selected signatures:
+Runs directly over `helix_core.Engine` in-process (no running daemon required):
 
 ```python
-class Helix:
-    def __init__(self, url: str | None = None, *, scope: str = "project") -> None: ...
-    def search(self, query: str, *, limit: int = 8, max_tokens: int = 1500,
-               response_format: Literal["concise","detailed"] = "concise",
-               scope: str | None = None, filters: dict | None = None) -> SearchResult: ...
-    def context(self, task: str, *, max_tokens: int = 4000,
-                response_format: Literal["concise","detailed"] = "concise") -> ContextPack: ...
-    def write(self, text: str, *, kind: str = "fact", scope: str | None = None,
-              tags: list[str] | None = None, idempotency_key: str | None = None,
-              supersede_hint: str | None = None) -> WriteResult: ...
-    def get(self, id: str, *, response_format: str = "detailed") -> Memory: ...
-    def forget(self, id: str, *, mode: Literal["tombstone","hard"] = "tombstone") -> ForgetResult: ...
-    def relate(self, frm: str, to: str, *, rel: str) -> RelateResult: ...
+from helix_sdk import Helix
+
+with Helix() as mem:  # uses Config() / HELIX_HOME locally
+    mem.remember("Auth client retries 3x with jitter", scope="project:auth")
+    hits = mem.recall("retry policy", scope="project:auth", k=5)
+    ctx = mem.context(scope="project:auth", query="retry")
+    about = mem.about("auth", k=8)
 ```
 
-### 5.2 TypeScript SDK
+### 5.2 TypeScript SDK (`@helix-dna/sdk`, `v0.1.0`)
+
+HTTP client talking to the local dashboard daemon (`http://127.0.0.1:8787` by default; `daemon.py`
+validates loopback `Host` and `Origin` headers with no auth header):
 
 ```ts
-import { Helix } from "@helix/sdk";
+import { Helix } from "@helix-dna/sdk";
 
-const mem = new Helix();                       // HELIX_URL or 127.0.0.1:7878
-
-await mem.write("Auth client retries 3x with jitter",
-  { kind: "decision", idempotencyKey: "write-001" });
-
-const hits = await mem.search("retry policy",
-  { limit: 5, responseFormat: "concise", maxTokens: 1200 });
-
-const pack = await mem.context("debug the auth retry storm", { maxTokens: 4000 });
+const mem = new Helix(); // defaults to http://127.0.0.1:8787
+await mem.remember("Auth client retries 3x with jitter", { scope: "project:auth" });
+const hits = await mem.recall("retry policy", { scope: "project:auth", k: 5 });
+const ctx = await mem.context({ scope: "project:auth", query: "retry" });
 ```
 
-```ts
-class Helix {
-  constructor(opts?: { url?: string; scope?: "project" | "global" | "session" });
-  search(query: string, opts?: SearchOpts): Promise<SearchResult>;
-  context(task: string, opts?: ContextOpts): Promise<ContextPack>;
-  write(text: string, opts?: WriteOpts): Promise<WriteResult>;
-  get(id: string, opts?: { responseFormat?: "concise" | "detailed" }): Promise<Memory>;
-  forget(id: string, opts?: { mode?: "tombstone" | "hard" }): Promise<ForgetResult>;
-  relate(from: string, to: string, opts: { rel: EdgeRel }): Promise<RelateResult>;
-}
-```
+Exported methods: `remember`, `recall`, `context`, `list`, `get_`, `edit`, `forget`, `relate`, `stats`.
+Tested via 5 mocked-`fetch` Vitest unit tests; live daemon browser/Node runtime integration is not yet automated.
 
 ---
 
@@ -421,4 +390,4 @@ Local mode never opens a browser, never runs an OAuth dance, and never listens o
 - OpenMemory MCP (4-tool baseline) — https://mem0.ai/blog/introducing-openmemory-mcp
 - Reference KG memory server (9 tools) — https://github.com/modelcontextprotocol/servers/blob/main/src/memory/README.md
 
-**See also:** [TSD](TSD.md) · [MCP Integration](MCP_INTEGRATION.md) · [Plugins](PLUGINS.md) · [Observability](OBSERVABILITY.md) · [Security Model](SECURITY_MODEL.md) · [Decisions](../DECISIONS.md)
+**See also:** [TSD](TSD.md) · [MCP Integration](MCP_INTEGRATION.md) · [Plugins](PLUGINS.md) · [Observability](OBSERVABILITY.md) · [Security Model](SECURITY_MODEL.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)

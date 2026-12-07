@@ -1,6 +1,6 @@
 # Helix — Memory Model
 
-**Status:** Draft v2 · **Last updated:** 2026-06-18 · **Related:** [TSD](TSD.md) · [Consolidation](CONSOLIDATION.md) · [Retrieval](RETRIEVAL.md) · [.dna Format](DNA_FORMAT.md) · [Decisions](../DECISIONS.md)
+**Status:** Draft v2 · **Last updated:** 2026-06-18 · **Related:** [TSD](TSD.md) · [Consolidation](CONSOLIDATION.md) · [Retrieval](RETRIEVAL.md) · [.dna Format](DNA_FORMAT.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
 The schema for what Helix remembers and how each memory lives, evolves, and dies. This is the
 coding-native, cognitively-grounded heart of the product — the thing generic memory layers
@@ -13,19 +13,19 @@ fact model, and a decay/reinforcement model. See [`docs/RESEARCH.md`](RESEARCH.m
 
 - **Typed, not blobby.** Memory is a graph of typed facts, not a pile of text.
 - **Cognitively grounded.** Mirror the human episodic / semantic / procedural split, which
-  have genuinely different decay rates, retrieval triggers, and consolidation paths ([ADR-012](../DECISIONS.md)).
+  have genuinely different decay rates, retrieval triggers, and consolidation paths ([ADR-012](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)).
 - **Coding-native first.** Repos, decisions, conventions, and snippets are first-class.
 - **Accountable & reversible.** Every fact carries source, time, confidence, and provenance;
-  anything can be confirmed, corrected, or forgotten — with history ([ADR-029](../DECISIONS.md)).
+  anything can be confirmed, corrected, or forgotten — with history ([ADR-029](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)).
 - **Time-aware.** Facts change; the model is **bi-temporal** so we never lose the audit trail
-  ([ADR-013](../DECISIONS.md)).
+  ([ADR-013](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)).
 - **Schema-pluggable.** The coding schema is the default; other domains plug in later.
 
 ---
 
 ## 2. The cognitive layer: four shapes of memory
 
-Long-term memory has four first-class shapes ([ADR-012](../DECISIONS.md)). The live agent
+Long-term memory has four first-class shapes ([ADR-012](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)). The live agent
 context window is **working memory** — it is *never* the system of record.
 
 | Shape | Human analog | What Helix stores | Default half-life |
@@ -130,7 +130,7 @@ not unrelated projects' — keeping recall relevant and preventing cross-project
 ```
 
 - **Reinforcement & decay** are computed at read time (`salience = importance·e^(−λ·Δt)`,
-  per-type half-life; SM-2-style reinforcement on recall — [ADR-014](../DECISIONS.md), [Consolidation](CONSOLIDATION.md)).
+  per-type half-life; SM-2-style reinforcement on recall — [ADR-014](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [Consolidation](CONSOLIDATION.md)).
 - **Supersession** is bi-temporal and append-only: the old fact's `valid_to` is closed and it
   becomes `superseded`; nothing is hard-deleted, so history, rollback, and merge work.
 - **Forget** is a user-initiated soft delete; recoverable via `helix log`/`rollback` until purged.
@@ -142,7 +142,7 @@ not unrelated projects' — keeping recall relevant and preventing cross-project
 Every node/edge links to provenance: the source slice, the extractor and model, the
 consolidation op, and crucially the **origin** (`user-asserted` vs `agent-ingested`). This
 powers the dashboard's "why?" button, GDPR cascade-erasure ([Privacy](PRIVACY_COMPLIANCE.md)),
-and the anti-poisoning guardrails ([ADR-029](../DECISIONS.md)): agent-ingested content is
+and the anti-poisoning guardrails ([ADR-029](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)): agent-ingested content is
 untrusted, injection-scanned before durable write, and consolidated facts must cite ≥1
 grounding episode. Contradictions are flagged, never silently overwritten.
 
@@ -150,7 +150,7 @@ grounding episode. Contradictions are flagged, never silently overwritten.
 
 - **Raw transcripts.** Helix stores distilled facts, not chat logs (privacy + size).
 - **Secrets.** Tiered redaction removes keys/tokens/.env values *before* storage and *before*
-  any LLM call ([Privacy & Compliance](PRIVACY_COMPLIANCE.md), [ADR-025](../DECISIONS.md)).
+  any LLM call ([Privacy & Compliance](PRIVACY_COMPLIANCE.md), [ADR-025](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)).
 - **Anything not routed.** No ambient capture; the user chooses what Helix sees.
 
 ## 10. Example mini-graph

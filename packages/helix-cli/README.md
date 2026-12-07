@@ -10,5 +10,4 @@ helix export / import / merge / log   # the portable .dna strand
 helix doctor          # diagnose setup & connections
 ```
 
-Thin front-end over [`helix-core`](../helix-core); no business logic here. Pre-alpha —
-commands are wired and documented; bodies land per [`ROADMAP.md`](../../ROADMAP.md).
+Thin front-end over [`helix-core`](../helix-core); no business logic here. Alpha (`0.1.1`) — local CLI commands, daemon/dashboard server, and optional `helix relay` HTTP sync server are implemented and tested.

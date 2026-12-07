@@ -1,6 +1,6 @@
 # Helix — Retrieval Pipeline
 
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD](TSD.md) · [Memory Model](MEMORY_MODEL.md) · [Consolidation](CONSOLIDATION.md) · [Cost](COST_OPTIMIZATION.md) · [Decisions](../DECISIONS.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD](TSD.md) · [Memory Model](MEMORY_MODEL.md) · [Consolidation](CONSOLIDATION.md) · [Cost](COST_OPTIMIZATION.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
 ---
 
@@ -171,6 +171,12 @@ score(d, q) =  w_sim   · sim(d, q)            // cosine, normalized
 | **Code/path refs** | 0.50 | 0.15 | 0.10 | 0.10 | 0.15 | Exact relevance + graph links |
 
 Defaults ship as config; types and weights are overridable. See [Memory Model](MEMORY_MODEL.md) for type definitions.
+
+> **Current implementation (`helix_core/retrieve.py` & `stores/sqlite_store.py`, `v0.1.1`):**
+> - **Dense search:** exact brute-force dot product over normalized stored `float32` vectors (`array('f')` in SQLite `vectors`), accelerated by an in-memory cache capped at `50,000` rows and `HELIX_VEC_CACHE_MAX_BYTES` (`256 MiB` default, `0` disables caching) protected by a `threading.RLock`. Python 3.12+ uses `math.sumprod`; Python 3.11 uses `sum(map(operator.mul, a, b))`; `[fast]` (`numpy`) adds float32 matmul screening (`cutoff = kth - max(1e-3, scale * 1e-3, d * 2^-22)`) plus exact float64 re-scoring. **Limitation:** `O(N)` scan per recall — does not scale to `10^5+` items.
+> - **Sparse search:** SQLite FTS5 (`WHERE memories_fts MATCH ?`, Unicode tokenization, quoted terms, BM25 ranking) with `_like_search` fallback.
+> - **Fusion & ranking:** RRF with `RRF_K = 60` (over top `candidate_n = 50` dense + sparse hits), 1-hop `neighbor_ids` expansion over the top 5 RRF seeds, fixed linear weights `W_RRF = 0.35`, `W_SIM = 0.22`, `W_SAL = 0.12`, `W_REC = 0.08`, `W_CONF = 0.08`, `W_GRAPH = 0.15`, `STALE_PENALTY = 0.6`, greedy Jaccard MMR dedup (`sim_cutoff = 0.9`), and `pack_context` (`min_ratio = 0.22`).
+> - **Embedders:** `HashingEmbedder` (`256`-dim, zero deps) is the offline floor; `fastembed` (`BAAI/bge-small-en-v1.5`, `384`-dim) is opt-in and unverified in local Run 4 testing.
 
 ---
 

@@ -1,9 +1,9 @@
 # Helix — Research Survey & Source of Decisions
 
-**Status:** Living doc · **Last updated:** 2026-06-18 · **Related:** [Decisions](../DECISIONS.md) · [Competitive Analysis](COMPETITIVE_ANALYSIS.md) · [Retrieval](RETRIEVAL.md) · [Consolidation](CONSOLIDATION.md) · [Sync](SYNC.md) · [Privacy](PRIVACY_COMPLIANCE.md) · [Evaluation](EVALUATION.md)
+**Status:** Living doc · **Last updated:** 2026-06-18 · **Related:** [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) · [Competitive Analysis](COMPETITIVE_ANALYSIS.md) · [Retrieval](RETRIEVAL.md) · [Consolidation](CONSOLIDATION.md) · [Sync](SYNC.md) · [Privacy](PRIVACY_COMPLIANCE.md) · [Evaluation](EVALUATION.md)
 
 This is the consolidated literature/landscape survey behind Helix's design. Wave-2 ADRs
-(012–030) in [`DECISIONS.md`](../DECISIONS.md) each trace back to a finding here. It is
+(012–030) in [`DECISIONS.md`](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) each trace back to a finding here. It is
 organized by research stream; every stream ends with the decisions it drove. Full per-topic
 detail lives in the dedicated docs linked above.
 
@@ -33,7 +33,7 @@ Key takeaways that shaped Helix:
   Walrus's content-addressing + verifiability **minus the blockchain**.
 - **Avoid:** the graph-DB ops trap (Zep/Cognee), LLM-heavy ingestion, the AGPL embedding-killer,
   and treating MCP as differentiation (it's table stakes).
-> **Drove:** [ADR-001](../DECISIONS.md), [ADR-002](../DECISIONS.md), [ADR-008](../DECISIONS.md), [ADR-013](../DECISIONS.md), [ADR-028](../DECISIONS.md). Detail → [Competitive Analysis](COMPETITIVE_ANALYSIS.md), [Business](BUSINESS.md).
+> **Drove:** [ADR-001](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-002](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-008](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-013](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-028](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md). Detail → [Competitive Analysis](COMPETITIVE_ANALYSIS.md), [Business](BUSINESS.md).
 
 ## 2. Memory science → the cognitive model
 
@@ -47,7 +47,7 @@ recency×importance×relevance retrieval score, LLM importance rating, and **ref
 **MemGPT** contributes virtual-context paging; **Letta** contributes sleep-time compute.
 Failure modes — poisoning, catastrophic forgetting, hallucinated memories, recency bias,
 context rot — are designed against explicitly.
-> **Drove:** [ADR-012](../DECISIONS.md), [ADR-014](../DECISIONS.md), [ADR-015](../DECISIONS.md), [ADR-029](../DECISIONS.md). Detail → [Memory Model](MEMORY_MODEL.md), [Consolidation](CONSOLIDATION.md).
+> **Drove:** [ADR-012](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-014](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-015](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-029](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md). Detail → [Memory Model](MEMORY_MODEL.md), [Consolidation](CONSOLIDATION.md).
 
 ## 3. Retrieval SOTA → the recall pipeline
 
@@ -59,7 +59,7 @@ and **token-budgeted packing** with the most-salient items at head and tail (to 
 the middle"). Default embeddings: **bge-small-en-v1.5** (384d, MTEB 62.17) int8-quantized;
 upgrade tier mxbai/arctic with Matryoshka truncation + binary quantization. Reranking is
 optional and CPU-bounded (late-interaction ColBERT-small or int8 cross-encoder on top-20–30).
-> **Drove:** [ADR-016](../DECISIONS.md), [ADR-017](../DECISIONS.md). Detail → [Retrieval](RETRIEVAL.md).
+> **Drove:** [ADR-016](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-017](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md). Detail → [Retrieval](RETRIEVAL.md).
 
 ## 4. Storage/infra → one SQLite file
 
@@ -70,7 +70,7 @@ SQLite file (vectors + graph + metadata, transactional via WAL; checkpoint + ato
 before export). A `MemoryStore` interface gives a clean team-scale upgrade path (LanceDB →
 pgvector → Qdrant). Embeddings run in-process via **fastembed ONNX**; no background server in
 the default.
-> **Drove:** [ADR-005](../DECISIONS.md) (confirmed), [ADR-018](../DECISIONS.md), [ADR-030](../DECISIONS.md). Detail → [System Architecture](SYSTEM_ARCHITECTURE.md), [Plugins](PLUGINS.md).
+> **Drove:** [ADR-005](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) (confirmed), [ADR-018](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-030](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md). Detail → [System Architecture](SYSTEM_ARCHITECTURE.md), [Plugins](PLUGINS.md).
 
 ## 5. Crypto / sync / CRDT → the `.dna` artifact
 
@@ -82,7 +82,7 @@ recovery code + optional Shamir/hardware. Optional sync is **E2E, bring-your-own
 **1Password-style two-secret derivation**. Merge = **Automerge-style CRDT** for convergence +
 **git 3-way semantic merge** for contradictions, over a **bi-temporal**, content-addressed
 (Prolly/Merkle, Dolt-style) store.
-> **Drove:** [ADR-008](../DECISIONS.md) (refined), [ADR-013](../DECISIONS.md), [ADR-019](../DECISIONS.md), [ADR-020](../DECISIONS.md), [ADR-021](../DECISIONS.md), [ADR-022](../DECISIONS.md). Detail → [.dna Format](DNA_FORMAT.md), [Sync](SYNC.md), [Security](SECURITY_MODEL.md).
+> **Drove:** [ADR-008](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) (refined), [ADR-013](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-019](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-020](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-021](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-022](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md). Detail → [.dna Format](DNA_FORMAT.md), [Sync](SYNC.md), [Security](SECURITY_MODEL.md).
 
 ## 6. MCP / integrations → the agent interface
 
@@ -95,7 +95,7 @@ the lethal trifecta**; treat returned memory as untrusted; static audited tool d
 OAuth 2.1 for any remote endpoint. Non-MCP fallback: an OpenAI-compatible **memory-router** proxy
 + REST/SDK. `helix connect` templates per client dialect (`mcpServers` / `servers` /
 `context_servers` / TOML).
-> **Drove:** [ADR-003](../DECISIONS.md) (refined), [ADR-023](../DECISIONS.md), [ADR-024](../DECISIONS.md). Detail → [MCP Integration](MCP_INTEGRATION.md), [API Reference](API_REFERENCE.md).
+> **Drove:** [ADR-003](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) (refined), [ADR-023](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-024](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md). Detail → [MCP Integration](MCP_INTEGRATION.md), [API Reference](API_REFERENCE.md).
 
 ## 7. Privacy / evaluation / business
 
@@ -108,7 +108,7 @@ Apache-2.0 forever (permissive + patent grant is the embedding unlock; AGPL/SSPL
 self-defeating); never charge to read your own memory; monetize only server-side infra; the
 "review team memory like code" flow is the paid trigger, growth loop, and a poisoning defense
 at once.
-> **Drove:** [ADR-009](../DECISIONS.md) (refined), [ADR-025](../DECISIONS.md), [ADR-026](../DECISIONS.md), [ADR-027](../DECISIONS.md), [ADR-028](../DECISIONS.md), [ADR-029](../DECISIONS.md). Detail → [Privacy](PRIVACY_COMPLIANCE.md), [Evaluation](EVALUATION.md), [Business](BUSINESS.md).
+> **Drove:** [ADR-009](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) (refined), [ADR-025](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-026](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-027](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-028](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-029](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md). Detail → [Privacy](PRIVACY_COMPLIANCE.md), [Evaluation](EVALUATION.md), [Business](BUSINESS.md).
 
 ---
 

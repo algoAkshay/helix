@@ -1,6 +1,6 @@
 # Helix — Competitive Analysis
 
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [PRD](PRD.md) · [Roadmap](../ROADMAP.md) · [Decisions](../DECISIONS.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [PRD](PRD.md) · [Roadmap](https://github.com/algoAkshay/helix/blob/main/ROADMAP.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
 > **What this document is.** A teardown of the AI-memory landscape as it stands mid-2026, scored against the six axes that define Helix's wedge. Star counts and pricing are point-in-time (mid-2026) and drift fast — treat them as directional, not authoritative. The thesis: every serious competitor optimizes for a *hosted, server-side, latest-truth-wins* memory service. Nobody ships a **local-first, coding-native, single-file portable, git-like mergeable, $0-default** memory layer. That gap is the entire reason Helix exists.
 

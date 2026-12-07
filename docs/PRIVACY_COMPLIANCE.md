@@ -1,6 +1,6 @@
 # Helix — Privacy, PII & Compliance
 
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [Security](SECURITY_MODEL.md) · [Memory Model](MEMORY_MODEL.md) · [.dna Format](DNA_FORMAT.md) · [Decisions](../DECISIONS.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [Security](SECURITY_MODEL.md) · [Memory Model](MEMORY_MODEL.md) · [.dna Format](DNA_FORMAT.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
 Helix is a local-first, coding-agent-first, portable, $0-default AI memory layer (Apache-2.0). A memory layer is, by definition, an accreting store of whatever your agent reads, writes, and reasons over — which makes it the single highest-density concentration of PII and secrets in your toolchain. This document specifies how Helix keeps that store legally defensible and operationally safe: a tiered redaction pipeline, a GDPR/CCPA posture rooted in local-first architecture, deterministic right-to-erasure across *derived* data, and defenses against memory-poisoning prompt injection.
 
@@ -33,6 +33,16 @@ Redaction runs at **two boundaries**, both on-device:
 - **OUTBOUND** — before any payload leaves the device for a cloud LLM (network path).
 
 Both boundaries share the same tiered detector stack. Microsoft explicitly warns that no PII tool guarantees catching all PII ([microsoft/presidio](https://github.com/microsoft/presidio)), so this is **defense-in-depth, not a single gate** — each tier is independently fallible and they are layered so that a miss in one is likely caught by another.
+
+> **Implemented reality note (`helix_core/redaction.py`, `v0.1.1`):** Today's shipped redaction
+> stack uses **pure stdlib deterministic regex + Shannon entropy + Luhn/`ipaddress` checks** (NER /
+> Presidio / `detect-secrets` / `gitleaks` are not bundled in `helix-dna-core` so core stays
+> dependency-free). Masking replaces spans **irreversibly** with `«redacted»` / `«pii»` — there is
+> no reversible placeholder lookup table or local re-hydration. Normal memory storage is strictly
+> local (`~/.helix` SQLite); outbound transmission occurs **only** if you explicitly configure an
+> external LLM provider (`llm/` router sends *redacted* text payloads) or run `push`/`pull` against a
+> remote sync target (relay/HTTP/S3 upload ciphertext `.dna` archives; plain HTTP relays without TLS
+> expose metadata/traffic unless wrapped behind TLS). No telemetry leaves the machine.
 
 ### 2.1 Tiered detector stack
 

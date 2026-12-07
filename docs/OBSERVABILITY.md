@@ -1,9 +1,9 @@
 # Helix — Observability & Cost Telemetry
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD](TSD.md) · [MCP Integration](MCP_INTEGRATION.md) · [Decisions](../DECISIONS.md) · [Cost](COST_OPTIMIZATION.md) · [Security](SECURITY_MODEL.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD](TSD.md) · [MCP Integration](MCP_INTEGRATION.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) · [Cost](COST_OPTIMIZATION.md) · [Security](SECURITY_MODEL.md)
 
 Helix's observability story exists to **prove two claims**: that it costs `$0` by default, and that it never leaks. Telemetry is **off by default**, **local-only when on**, and **secrets are never logged**.
 
-> Design authority: **ADR-007** (telemetry posture) and **ADR-025** (cost dashboard / budget guardrail). See [Decisions](../DECISIONS.md).
+> Design authority: **ADR-007** (telemetry posture) and **ADR-025** (cost dashboard / budget guardrail). See [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md).
 
 ---
 
@@ -162,4 +162,4 @@ Helix never exfiltrates by default. If — and only if — a user runs `helix te
 - MCP Transports — local bind `127.0.0.1` + Origin validation (DNS-rebinding defense) — https://modelcontextprotocol.io/specification/2025-06-18/basic/transports
 - Writing tools for agents — token-budget discipline informs the cost dashboard — https://www.anthropic.com/engineering/writing-tools-for-agents
 
-**See also:** [API Reference](API_REFERENCE.md) · [Plugins](PLUGINS.md) · [TSD](TSD.md) · [MCP Integration](MCP_INTEGRATION.md) · [Cost Optimization](COST_OPTIMIZATION.md) · [Security Model](SECURITY_MODEL.md) · [Decisions](../DECISIONS.md)
+**See also:** [API Reference](API_REFERENCE.md) · [Plugins](PLUGINS.md) · [TSD](TSD.md) · [MCP Integration](MCP_INTEGRATION.md) · [Cost Optimization](COST_OPTIMIZATION.md) · [Security Model](SECURITY_MODEL.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)

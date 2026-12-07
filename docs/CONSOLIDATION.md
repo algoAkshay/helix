@@ -1,6 +1,6 @@
 # Helix — Memory Consolidation, Decay & Reflection
 
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [Memory Model](MEMORY_MODEL.md) · [Retrieval](RETRIEVAL.md) · [TSD](TSD.md) · [Security](SECURITY_MODEL.md) · [Decisions](../DECISIONS.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [Memory Model](MEMORY_MODEL.md) · [Retrieval](RETRIEVAL.md) · [TSD](TSD.md) · [Security](SECURITY_MODEL.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
 This document specifies what happens to a memory *after* it is first written: how Helix **consolidates** raw episodes into durable knowledge, how unused memories **decay**, how recalled memories are **reinforced**, and how the system **reflects** to synthesize higher-level insight. The initial write path (capture, embedding, taxonomy, storage) lives in [Memory Model](MEMORY_MODEL.md); read-time scoring lives in [Retrieval](RETRIEVAL.md). This is the lifecycle layer that sits between them and runs over time, much of it offline.
 
@@ -10,7 +10,7 @@ Helix is local-first, coding-agent-first, portable, and `$0`-by-default. Every m
 
 ## 1. Why a lifecycle at all
 
-A naive agent memory is an append-only log that is embedded and retrieved by similarity. It rots. Three things go wrong, and all three are documented failure modes (see [§10](#10-failure-modes)): the log grows without bound so retrieval drowns in stale context (**context rot**); compression heuristics over-weight whatever is recent or loud (**catastrophic forgetting**, [Indium](https://www.indium.tech/blog/agent-memory-compression-failure-modes/)); and self-edits accumulate drift and injected falsehoods that **persist and self-reinforce** ([MemoryGraft](https://arxiv.org/html/2512.16962v1)).
+A naive agent memory is an append-only log that is embedded and retrieved by similarity. It rots. Three things go wrong, and all three are documented failure modes (see [§12](#12-failure-modes)): the log grows without bound so retrieval drowns in stale context (**context rot**); compression heuristics over-weight whatever is recent or loud (**catastrophic forgetting**, [Indium](https://www.indium.tech/blog/agent-memory-compression-failure-modes/)); and self-edits accumulate drift and injected falsehoods that **persist and self-reinforce** ([MemoryGraft](https://arxiv.org/html/2512.16962v1)).
 
 Human memory solves the analogous problem with structure, not storage. It separates a fast, cheap, one-shot capture system from a slow, integrative system that distills structure across many episodes, and it lets unused traces fade while keeping useful ones through repeated recall. Helix copies that architecture deliberately. The biological mapping is not decoration — it is the design rationale, and each borrowed mechanism has a concrete computational form below.
 
@@ -67,7 +67,7 @@ on_session_end():
     budget = 0
 ```
 
-Enqueued jobs are drained by the sleep-time worker ([§8](#8-sleep-time-consolidation-agent)) during idle time, so the trigger firing never stalls the agent.
+Enqueued jobs are drained by the sleep-time worker ([§9](#9-sleep-time-consolidation-agent-adr-015)) during idle time, so the trigger firing never stalls the agent.
 
 ---
 
@@ -92,9 +92,9 @@ Decay rate is a function of memory **type**, because episodes are perishable and
 
 | Type | Default half-life | λ = ln2/half\_life | Behavior |
 |---|---|---|---|
-| **Episodic** | ~7 days | ≈ 0.099 / day | Events are perishable; an un-recalled episode is near-floor within ~2–3 weeks. The raw event still exists on disk (archival, [§9](#9-forgetting-is-archival-not-deletion)); it just drops from default retrieval. |
+| **Episodic** | ~7 days | ≈ 0.099 / day | Events are perishable; an un-recalled episode is near-floor within ~2–3 weeks. The raw event still exists on disk (archival, [§11](#11-forgetting-is-archival-not-deletion)); it just drops from default retrieval. |
 | **Procedural** | ~90 days | ≈ 0.0077 / day | Skills and playbooks are sticky; a learned procedure survives months of disuse before fading. |
-| **Semantic** | **non-decaying** (λ ≈ 0) until contradicted | ≈ 0 | A fact stays at full salience indefinitely. Facts don't expire with time — they expire when **contradicted** (see contradiction detection, [§10](#10-failure-modes) / [Security](SECURITY_MODEL.md)). |
+| **Semantic** | **non-decaying** (λ ≈ 0) until contradicted | ≈ 0 | A fact stays at full salience indefinitely. Facts don't expire with time — they expire when **contradicted** (see contradiction detection, [§10](#10-anti-poisoning-integrity-guardrails-adr-029) / [Security](SECURITY_MODEL.md)). |
 
 Semantic non-decay is the payoff of consolidation: the perishable episodes that *grounded* a fact may all decay out of default retrieval, but the distilled fact they produced persists, because the cost of one-shot capture was paid by episodic memory and the durable generalization was paid by neocortex. This is precisely the CLS division of labor from [§2](#2-complementary-learning-systems-the-two-stage-architecture-adr-012).
 
@@ -153,7 +153,7 @@ Every captured memory gets a single **importance / poignancy score from 1 to 10*
 Constraints that keep it `$0`-friendly and non-blocking:
 - **Cached.** The score is computed once and stored on the memory; it is never recomputed at read time.
 - **Cheap model, online.** Importance rating uses the small/fast model, on the hippocampal path. It must not stall the agent's turn; if the budget is `$0`, fall back to a heuristic (length, presence of decisions/errors, entity density) and let the sleep-time worker upgrade scores later.
-- **Distinct from confidence.** Importance is "how much should I weight this," not "how true is this." Truth is tracked separately as confidence + provenance ([§10](#10-failure-modes), [Security](SECURITY_MODEL.md)).
+- **Distinct from confidence.** Importance is "how much should I weight this," not "how true is this." Truth is tracked separately as confidence + provenance ([§10](#10-anti-poisoning-integrity-guardrails-adr-029), [Security](SECURITY_MODEL.md)).
 
 ---
 
@@ -177,7 +177,7 @@ The insights are stored as **first-class memories** (typically semantic), **link
      (obs)   (obs)             (obs)    (obs)      ← leaves = episodic observations
 ```
 
-Targets ~**2–3 reflections per day** under normal load, the same cadence the 150-budget produces in Generative Agents. Every node retains links to its supporting leaves — those links are what the integrity gate ([§10](#10-failure-modes)) validates and what makes a synthesized claim auditable rather than a free-floating assertion.
+Targets ~**2–3 reflections per day** under normal load, the same cadence the 150-budget produces in Generative Agents. Every node retains links to its supporting leaves — those links are what the integrity gate ([§10](#10-anti-poisoning-integrity-guardrails-adr-029)) validates and what makes a synthesized claim auditable rather than a free-floating assertion.
 
 ---
 
@@ -217,7 +217,7 @@ Guardrails, all enforced at the episodic→semantic boundary (full spec in [Secu
 
 Helix is local-first, so disk is cheap and trust matters more than space. **Forgetting never deletes.** When a memory's salience falls below the retrieval floor, it is **dropped from default retrieval** but **stays on disk** and remains **searchable on demand** (explicit "deep recall" / full-text scan). Three reasons:
 
-1. **Reconstructability.** The episodic log is the system of record; deleting it would make consolidated facts ungroundable and break the [§10](#10-anti-poisoning--integrity-guardrails-adr-029) validation gate.
+1. **Reconstructability.** The episodic log is the system of record; deleting it would make consolidated facts ungroundable and break the [§10](#10-anti-poisoning-integrity-guardrails-adr-029) validation gate.
 2. **Reversibility of decay.** A faded memory can be reinforced ([§5](#5-reinforcement-on-recall-sm-2-adr-014)) back into default retrieval if it turns out to matter again; deletion is irreversible, decay is not.
 3. **Auditability.** Security and provenance review need the full history, including memories that fell out of working use.
 
@@ -232,8 +232,8 @@ These are the named risks the design above is built to resist; each maps to a sp
 | Failure mode | What it looks like | Mitigation in Helix |
 |---|---|---|
 | **Catastrophic forgetting** | Compression over-weights recent / high-salience memories and silently drops the rest ([Indium](https://www.indium.tech/blog/agent-memory-compression-failure-modes/)) | Archival-not-deletion ([§11](#11-forgetting-is-archival-not-deletion)); episodic log is system of record; consolidation summarizes rather than discards; reinforcement rescues important-but-old memories |
-| **Hallucinated memories / semantic drift** | Self-edits accumulate falsehoods; facts drift from their evidence over successive rewrites | Grounding gate (≥1 source episode), provenance + confidence, contradiction flagging ([§10](#10-anti-poisoning--integrity-guardrails-adr-029)); derived layer is regenerable from the immutable episodic log |
-| **Memory poisoning** | Injected false memory persists and self-reinforces across sessions ([MemoryGraft](https://arxiv.org/html/2512.16962v1)) | User-asserted vs. agent-ingested provenance split; validation gate on promotion; no silent overwrite; confidence decay on contradiction ([§10](#10-anti-poisoning--integrity-guardrails-adr-029)) |
+| **Hallucinated memories / semantic drift** | Self-edits accumulate falsehoods; facts drift from their evidence over successive rewrites | Grounding gate (≥1 source episode), provenance + confidence, contradiction flagging ([§10](#10-anti-poisoning-integrity-guardrails-adr-029)); derived layer is regenerable from the immutable episodic log |
+| **Memory poisoning** | Injected false memory persists and self-reinforces across sessions ([MemoryGraft](https://arxiv.org/html/2512.16962v1)) | User-asserted vs. agent-ingested provenance split; validation gate on promotion; no silent overwrite; confidence decay on contradiction ([§10](#10-anti-poisoning-integrity-guardrails-adr-029)) |
 | **Recency bias** | Newest memories dominate retrieval regardless of importance | Three-factor scoring with independent, equally-weighted importance and relevance terms ([§6](#6-three-factor-retrieval-scoring-tie-in)); importance cached from write time, not inferred from age |
 | **Context rot** | Irrelevant accumulated context in the window degrades performance | Working memory is never the system of record; consolidation + salience floor keep default retrieval small; session-boundary trigger bounds unconsolidated backlog ([§3](#3-consolidation-triggers)) |
 
@@ -255,6 +255,9 @@ These are the named risks the design above is built to resist; each maps to a sp
 | D10 | **Forgetting = archival, never deletion**; low-salience drops from default retrieval, stays searchable on disk | Local-first; decay must be reversible and auditable |
 | D11 | **Every memory carries provenance + confidence; user-asserted ≠ agent-ingested** | Trust is per-source; gates promotion and overwrite (ADR-029) |
 | D12 | **Consolidated facts must cite ≥1 grounding episode; contradictions flag, never silently overwrite** | Kills hallucinated/injected memories at the consolidation boundary (ADR-029) |
+
+> **Implemented consolidation mechanics (`helix_core/consolidate.py`, `v0.1.1`):**
+> Online `consolidate()` uses `vector_search(k=1)` within `candidate.scope` with fixed cosine thresholds `DUP_THRESHOLD = 0.97` (`NOOP` + reinforce), `UPDATE_THRESHOLD = 0.82` (`UPDATE` or `SUPERSEDE` when contradictory), and `GRAY_LOW = 0.65`. Explicit replacement statements matching `_REPLACEMENT` (`no longer`, `now use/uses`, `switched/moved/migrated to/from`, `replaced by/with`, `instead of`, `used to`) with `best_sim >= GRAY_LOW` and at least one shared subject token deterministically `SUPERSEDE` the prior active memory without calling an LLM; singleton `identity` facts in `[GRAY_LOW, DUP_THRESHOLD)` also supersede cleanly. Bi-temporal `valid_to` is closed on `Status.SUPERSEDED`, leaving history intact and linking `supersedes` / `updates` / `conflicts_with` edges.
 
 ---
 

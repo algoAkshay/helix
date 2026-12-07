@@ -1,6 +1,6 @@
 # Helix — The `.dna` Strand Format
 
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD §7](TSD.md) · [Security](SECURITY_MODEL.md) · [ADR-008](../DECISIONS.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD §7](TSD.md) · [Security](SECURITY_MODEL.md) · [ADR-008](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
 The `.dna` strand is the portable artifact that makes "take your memory anywhere" real. It is
 **signed**, **encrypted**, **versioned**, and **mergeable** — a memory you can move like a
@@ -10,16 +10,28 @@ file and version like code, without a server or a blockchain.
 
 > **Implementation status (Phase 4, shipped).** The codec is built on PyNaCl/libsodium:
 > **XChaCha20-Poly1305** encryption, **Ed25519** signatures, **Argon2id** KDF — matching this
-> spec. Current deviations ([ADR-032](../DECISIONS.md)): the Merkle hash is **BLAKE2b** (stdlib;
+> spec. Current deviations ([ADR-032](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)): the Merkle hash is **BLAKE2b** (stdlib;
 > BLAKE3 is a future upgrade) and the container is a **zip** (not tar+zstd). Encryption uses
 > **64 KiB XChaCha20-Poly1305 secretstream chunks** (truncation-resistant), with a
 > back-compatible `enc_mode` field so any legacy single-blob strands still import. Export/import/
 > verify/merge/diff/push/pull are implemented and tested (round-trip, tamper, truncation,
 > wrong-passphrase). `log` reads history; `rollback` restores from a prior `.dna`.
 
+> **What `helix verify` checks vs `helix import`:**
+> - **`helix verify <file.dna>` (no passphrase required):** reads `manifest.json`, `manifest.sig`,
+>   and `strand.db.enc` (`read_manifest`, raising a clean error if corrupted or missing members) and
+>   validates two things without decrypting: (1) **Ed25519 signature** (`signature_valid`) over
+>   `manifest.signing_bytes()`, and (2) **SHA-256 hash of the encrypted `strand.db.enc` payload**
+>   (`db_hash_valid`). It **cannot** decrypt rows or recompute the plaintext row Merkle tree without
+>   a passphrase.
+> - **`helix import` / `helix merge` (requires passphrase):** repeats signature + ciphertext-hash
+>   verification (failing closed unless untrusted import is explicitly permitted), derives the KEK
+>   with Argon2id, unwraps the data key, decrypts the `XChaCha20-Poly1305` stream, and recomputes
+>   the per-row **BLAKE2b Merkle root** (`_verify_merkle`) against `manifest.merkle_root`.
+
 ## 1. Container
 
-A `.dna` file is a single archive (tar, optionally zstd-compressed) containing:
+A `.dna` file is currently stored as a compressed **zip archive** (the future `tar+zstd` layout is noted above) containing:
 
 ```
 my-brain.dna
@@ -70,7 +82,7 @@ counts, author key) and verify integrity **before** decrypting anything.
 The signature (`manifest.sig`) covers the **entire** manifest, including the integrity root,
 so any tampering with content or metadata is detectable.
 
-## 3. Encryption ([ADR-019](../DECISIONS.md))
+## 3. Encryption ([ADR-019](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md))
 
 - **Cipher:** XChaCha20-Poly1305 (AEAD) via libsodium **`secretstream`** over **64 KiB
   chunks** — authenticated, seekable, and truncation-resistant (the `age` STREAM model), not a
@@ -81,7 +93,7 @@ so any tampering with content or metadata is detectable.
 - **Key derivation:** **Argon2id** from the passphrase (`HELIX_PASSPHRASE`) — desktop params
   (start m=64 MiB, t=3, p=1) — or the data key is wrapped by a device-keychain key when no
   passphrase is set; optional recovery code / Shamir / hardware key wrap the same data key
-  ([ADR-020](../DECISIONS.md)).
+  ([ADR-020](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)).
 - **Nonces:** 192-bit (XChaCha) — random nonces are safe at this width.
 - **Threat posture:** the disk/USB/cloud-drive holding the `.dna` is treated as untrusted; the
   plaintext strand exists only in memory on a trusted device. See [Security Model](SECURITY_MODEL.md).
@@ -127,7 +139,7 @@ Atomic (temp file + rename); never overwrites the source strand.
 
 ### merge (`A ⊕ B`)
 The hard, valuable operation — and it reuses the same engine as everyday learning. Full spec in
-[Sync & Merge](SYNC.md) ([ADR-021](../DECISIONS.md)):
+[Sync & Merge](SYNC.md) ([ADR-021](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)):
 1. Align nodes/edges by content hash + semantic match (content-addressed Prolly/Merkle store
    makes this cheap).
 2. **CRDT convergence** (Automerge-style, op-based with history) for concurrent edits, then
@@ -160,5 +172,5 @@ an undo). No history is destroyed.
 Walrus achieves portability + verifiability via decentralized, verifiable storage. Helix gets
 the same *user-facing* guarantees — portable, integrity-verified, owner-controlled — with a
 **signed encrypted file**: simpler, free, offline, and zero-infra. A decentralized/verifiable
-backend remains a *pluggable option* for users who want it ([ADR-010](../DECISIONS.md)), not a
+backend remains a *pluggable option* for users who want it ([ADR-010](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)), not a
 requirement for everyone.

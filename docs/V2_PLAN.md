@@ -1,6 +1,6 @@
 # Helix v2 — Phase 2 Plan ("Git for your AI's memory")
 
-> Status: **Proposed** · Authored 2026-06-19 · Supersedes the v2 sections of [`ROADMAP.md`](../ROADMAP.md)
+> Status: **Proposed** · Authored 2026-06-19 · Supersedes the v2 sections of [`ROADMAP.md`](https://github.com/algoAkshay/helix/blob/main/ROADMAP.md)
 > Research backing: eight parallel deep-research sweeps (memory frontier, competitive landscape,
 > ecosystem/distribution, collaboration, retrieval, trust/compliance, business model, product/UX).
 > Source appendix at the end. This doc is the contract for what v2 is and the order we build it.

@@ -27,6 +27,8 @@ nav:
       - Competitive Analysis: COMPETITIVE_ANALYSIS.md
       - Business & GTM: BUSINESS.md
       - Research Survey: RESEARCH.md
+      - v2 Plan: V2_PLAN.md
+      - v3 Plan: V3_PLAN.md
   - Engineering:
       - Technical Spec: TSD.md
       - System Architecture: SYSTEM_ARCHITECTURE.md
@@ -34,10 +36,12 @@ nav:
       - Consolidation: CONSOLIDATION.md
       - Retrieval: RETRIEVAL.md
       - .dna Format: DNA_FORMAT.md
+      - Portable Memory Standard: PORTABLE_MEMORY_STANDARD.md
       - Sync & Merge: SYNC.md
       - Cost Optimization: COST_OPTIMIZATION.md
       - API Reference: API_REFERENCE.md
       - MCP Integration: MCP_INTEGRATION.md
+      - Dashboard Design: DASHBOARD_DESIGN.md
       - Plugins: PLUGINS.md
       - Observability: OBSERVABILITY.md
   - Trust, quality & process:
@@ -47,4 +51,4 @@ nav:
       - Governance: GOVERNANCE.md
       - Glossary: GLOSSARY.md
 
-# Build the site with:  pip install mkdocs-material && mkdocs serve
+# Build locally / Cloudflare Pages: pip install -r requirements-docs.txt && mkdocs build (output: site)

@@ -1,6 +1,6 @@
 # Helix — Project Governance & RFC Process
 
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [Contributing](../CONTRIBUTING.md) · [Decisions](../DECISIONS.md) · [Business](BUSINESS.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [Contributing](https://github.com/algoAkshay/helix/blob/main/CONTRIBUTING.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) · [Business](BUSINESS.md)
 
 How decisions get made, how the project is structured, and how big changes are proposed. Helix
 is open-source (Apache-2.0) and spec-first; governance exists to keep the invariants intact as
@@ -9,8 +9,8 @@ the contributor base grows.
 ## 1. Principles
 
 - **The invariants are non-negotiable.** Local-first, user-owns-memory, $0-default, MCP
-  interface, spec-first ([CLAUDE.md](../CLAUDE.md) golden rules). Governance protects these.
-- **Decisions are written down.** Every meaningful choice is an ADR in [`DECISIONS.md`](../DECISIONS.md);
+  interface, spec-first ([CLAUDE.md](https://github.com/algoAkshay/helix/blob/main/CLAUDE.md) golden rules). Governance protects these.
+- **Decisions are written down.** Every meaningful choice is an ADR in [`DECISIONS.md`](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md);
   reversing one means a new ADR, never silent edits.
 - **Open by default.** Discussion, roadmap, and decisions happen in public (issues/PRs/RFCs).
 
@@ -45,7 +45,7 @@ RFC and go straight to a PR.
 Three independently versioned surfaces (TSD §13):
 - **`.dna` format version** — strands self-describe; the codec migrates forward and refuses
   unknown-newer strands. Breaking format changes require an RFC + a migration path.
-- **MCP tool surface** — semver'd; growth requires an ADR ([ADR-023](../DECISIONS.md)); stable
+- **MCP tool surface** — semver'd; growth requires an ADR ([ADR-023](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)); stable
   names + `tools/list_changed` for clients.
 - **SDK / library API** — semver; deprecations carry one minor-version of warning.
 
@@ -54,25 +54,25 @@ the latest minor.
 
 ## 5. Security & disclosure
 
-Vulnerabilities go through [`SECURITY.md`](../SECURITY.md) (private disclosure), not public
+Vulnerabilities go through [`SECURITY.md`](https://github.com/algoAkshay/helix/blob/main/SECURITY.md) (private disclosure), not public
 issues. A security review + redaction/crypto audit is a gate before any public launch
-([ROADMAP](../ROADMAP.md) cross-phase). Maintainers coordinate disclosure windows and credit.
+([ROADMAP](https://github.com/algoAkshay/helix/blob/main/ROADMAP.md) cross-phase). Maintainers coordinate disclosure windows and credit.
 
 ## 6. Trademark & naming
 
 "Helix" is a working brand pending a trademark/availability check before public launch
-([ADR-002](../DECISIONS.md)). The Apache-2.0 license does **not** grant trademark rights; the
+([ADR-002](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)). The Apache-2.0 license does **not** grant trademark rights; the
 name and logo are governed separately. The repo (`Agent-DNA-Transfer`) is the descriptive
 umbrella.
 
 ## 7. Commercial layer & conflicts of interest
 
 The core engine, CLI, MCP server, and SDKs are Apache-2.0 **forever, with a public
-no-relicense commitment** ([ADR-028](../DECISIONS.md)). Any commercial offering (team sync,
+no-relicense commitment** ([ADR-028](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)). Any commercial offering (team sync,
 hosted backup, org policy, managed cloud) is a **separate layer** and must never degrade the
 open core or charge to read your own local memory. Maintainers disclose commercial affiliations.
 
 ## 8. Code of Conduct
 
-All participation is governed by the [Code of Conduct](../CODE_OF_CONDUCT.md). Enforcement is a
+All participation is governed by the [Code of Conduct](https://github.com/algoAkshay/helix/blob/main/CODE_OF_CONDUCT.md). Enforcement is a
 maintainer responsibility.

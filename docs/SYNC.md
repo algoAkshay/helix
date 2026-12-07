@@ -1,6 +1,6 @@
 # Helix — Sync & Merge (optional, end-to-end encrypted)
 
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [.dna Format](DNA_FORMAT.md) · [Security](SECURITY_MODEL.md) · [Memory Model](MEMORY_MODEL.md) · [Decisions](../DECISIONS.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [.dna Format](DNA_FORMAT.md) · [Security](SECURITY_MODEL.md) · [Memory Model](MEMORY_MODEL.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
 ---
 
@@ -227,6 +227,20 @@ Conflicts are **never destructive** — both sides are always recoverable from h
 | D10 | **Bi-temporal, append-only; invalidation never deletes.** | Audit + rollback + lossless revert. | ADR-013 |
 | D11 | **Signed BLAKE3 Merkle root; no blockchain.** | Integrity/authenticity of a held file, not decentralized availability. | ADR-022 |
 | D12 | **PR-style review of incoming team memory.** | Anti-poisoning control. | ADR-021 |
+
+---
+
+## 8a. Implemented Transports & Operational Status (`v0.1.1`)
+
+- **Local directory (`LocalDirBackend`, `dir:<path>` or filesystem path):** atomic temp-file writes and `*.dna` listing; tested on local temp dirs.
+- **HTTP object store (`HttpBackend`, `http(s)://...`):** `PUT`/`GET` `{base}/{name}` with `404 -> None`; `list()` returns `[]`.
+- **Optional self-hosted HTTP relay (`helix_core/relay.py` / `helix relay`):**
+  - Default bind is loopback `127.0.0.1:8788` (`ThreadingHTTPServer` with per-strand locking); binding any non-loopback address without a bearer token raises `ValueError`.
+  - Uses constant-time `hmac.compare_digest` bearer auth on the `Authorization` header (query-string token parameters return HTTP `400`).
+  - Validates `Content-Length` (`411` missing, `400` malformed/`<= 0`, `413` above configurable `DEFAULT_MAX_BYTES = 64 MiB`), streams uploads into same-filesystem temp files, checks non-empty / non-truncated length (plus zip/manifest validation on `PK` headers or when `validate_dna=True`), and atomically swaps onto `[A-Za-z0-9][A-Za-z0-9._-]*\.dna` cleanly (no path traversal or filesystem path leaks).
+  - Plain HTTP relays do not provide transport encryption — put a TLS reverse proxy in front of any non-loopback deployment.
+- **S3 / R2 (`S3Backend`, `s3://bucket/prefix`):** requires optional `boto3` and user AWS/R2 credentials. Uses `Prefix="{prefix}/"` scoping, `ContinuationToken` pagination, and returns `None` on `NoSuchKey`. **Mocked-tested only** via an in-memory fake `boto3` client (`test_sync.py`); live AWS S3 / R2 has NOT been tested.
+- **Docker:** `Docker: NOT REQUIRED FOR THE LOCAL-FIRST CORE RELEASE`. Core Helix runs directly via Python/SQLite/CLI/MCP on the user's machine; Docker would only become relevant if operating the optional multi-host `helix relay` server as a dedicated container with persistent volume storage and TLS termination.
 
 ---
 

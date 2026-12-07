@@ -1,0 +1,6 @@
+# Pinned MkDocs documentation build dependencies (Cloudflare Pages & local builds)
+# Build command: pip install -r requirements-docs.txt && mkdocs build
+# Output directory: site
+mkdocs==1.6.1
+mkdocs-material==9.8.2
+pymdown-extensions==13.1.2

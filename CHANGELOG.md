@@ -7,7 +7,7 @@ this project aims for [Semantic Versioning](https://semver.org).
 
 From a July-2026 frontier sweep (agent-memory survey + preprints, long-horizon coding benchmarks,
 context-engineering/compaction, on-device embeddings) → [`docs/V3_PLAN.md`](docs/V3_PLAN.md),
-ADR-038. Additive, $0/offline, 188 tests (3 skipped); ruff + black + mypy clean.
+ADR-038. Additive, $0/offline, 372 Python tests passed (3 skipped with `numpy`; 371 passed, 4 skipped pure-stdlib) + 5 mocked-`fetch` TypeScript SDK tests; ruff + black + mypy clean.
 
 ### Added — compounding memory
 - **Outcome-driven credit assignment for every fact** (`Engine.record_outcome` / SDK
@@ -49,6 +49,14 @@ ADR-038. Additive, $0/offline, 188 tests (3 skipped); ruff + black + mypy clean.
 - Pin `mcp>=1.0,<2` in `helix-mcp` and CI to prevent `mcp` 2.x import breakage.
 - Deterministically supersede prior facts on explicit replacement phrasing (`no longer`, `now use`, `switched to/from`, `moved to/from`, `migrated to/from`, `replaced by/with`, `instead of`, `used to`) when in the gray similarity band with a shared subject token.
 - Catch corrupted or missing-member `.dna` archives in `codec.py` (`ValueError` preserving `__cause__`) and exit cleanly with a one-line error in `helix verify` and `helix import`.
+- Harden secret/PII redaction in `redaction.py`: mask `Bearer` tokens, `Authorization:` headers (`Basic`, `Token`, `ApiKey`, `Digest`, and `%20`-delimited schemes), `X-API-Key:` and `X-Auth-Token:` headers (preserving header name), JSON/dict double- and single-quoted secret keys (`"api_key": "..."`, `{"password":"..."}`), single/double-quoted assignment values, trailing secret punctuation, Luhn-valid card boundaries (without swallowing trailing spaces), and stdlib-validated IPv6 addresses.
+- Fix `S3Backend.list()` in `sync.py` prefix boundary (`Prefix=f"{prefix}/"` instead of bare prefix), non-nested `.dna` filtering, `ContinuationToken` pagination, and empty-bucket URI validation (verified via mocked `boto3` client tests; not live-tested).
+- Mark `PgVectorStore` explicitly as `EXPERIMENTAL / NOT AT PARITY` and raise `NotImplementedError` naming missing capabilities and pointing to `SqliteStore` on unsupported `statuses=` or parity method calls.
+- Add mocked-`fetch` Vitest suite + `typecheck` script to `sdks/typescript` (removing `--passWithNoTests`), validate `apps/dashboard` (`vite build`) and `editors/vscode` (`tsc -p ./`) builds, expand `.github/workflows/ci.yml` (`3.11`/`3.12` pure + `numpy`, Windows `3.12`, Node job, non-blocking `pip-audit`), and add `tools/eval_fts5_sanity.py` + `README.md` `Status and limitations`.
+- Speed up `SqliteStore` and `retrieve.recall` (`math.sumprod` with Python 3.11 `sum(map(operator.mul, ...))` fallback + tuple cursor scan, bounded vector cache capped at 50k rows and `HELIX_VEC_CACHE_MAX_BYTES` (256 MiB default) with `PRAGMA data_version` external-write and rollback invalidation, `RLock` thread safety for `daemon.ThreadingHTTPServer`, batched `get_memories` / `neighbor_ids` graph expansion, `consolidate` `k=1` lookup with `auto_link` hit reuse, and optional `helix-dna-core[fast]` NumPy float32 screening + exact float64 re-scoring).
+- Fix SQLite FTS5 `keyword_search` (`WHERE memories_fts MATCH ?` instead of broken alias `WHERE f MATCH ?`, plus Unicode word tokenization and quoted FTS5 query terms so reserved keywords and special syntax no longer trigger `OperationalError` fallbacks to `LIKE`).
+- Harden optional HTTP `.dna` relay (`relay.py`): thread-safe `ThreadingHTTPServer`, per-strand locking + atomic `tempfile` + `os.fsync` writes (with Windows `PermissionError` replace retry), 64 MiB upload cap + strict `Content-Length`/zip/`.dna` validation, constant-time `hmac.compare_digest` bearer auth + rejection of query-param secrets + `ValueError` on non-loopback `host` without `token`, and clean error responses (`test_relay.py`).
+- Fix packaging & docs consistency: move `fastembed`/`blake3` out of `helix-dna-core[all]` forced deps in `helix-cli` and `helix-sdk-python`, exclude repo clutter via root `[tool.hatch.build.targets.sdist]`, align `helix_cli`/`helix_mcp` `__version__` (`0.1.1`), pin `requirements-docs.txt` for Cloudflare Pages `mkdocs build` (`site/`), set `.github/workflows/docs.yml` to `workflow_dispatch`-only, and reconcile stale `sqlite-vec`/`fastembed`-default claims across docs.
 
 ## [0.1.1] — 2026-06-20
 

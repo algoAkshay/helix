@@ -47,14 +47,14 @@ If you're new, read in this order:
 
 | Layer | Choice |
 |---|---|
-| Core engine, CLI, MCP server | **Python 3.11+**, managed with **`uv`** |
-| Embeddings (default) | **local** via `fastembed` (BAAI/bge-small-en-v1.5) — no API |
-| Embeddings (optional cloud) | Gemini `text-embedding-004` (free tier) / OpenAI `text-embedding-3-small` |
-| Vector store | **`sqlite-vec`** (embedded; the strand *is* a SQLite file) |
-| Graph store | SQLite relational tables + in-memory NetworkX projections |
-| LLM router | **LiteLLM**; default **Gemini 2.0 Flash** (free tier) → fallback **gpt-4o-mini** |
-| Optional cloud sync API | **FastAPI** |
-| Dashboard | **TypeScript + React + Vite + Tailwind** |
+| Core engine, CLI, MCP server | **Python 3.11+**, managed with `uv` / `hatchling` (`helix-dna-core` has zero required dependencies) |
+| Embeddings (default) | **local** dependency-free `HashingEmbedder` floor; optional `fastembed` (`BAAI/bge-small-en-v1.5`) via `[embeddings]` |
+| Embeddings (optional cloud) | Gemini / OpenAI embedders (planned) |
+| Vector store | Single **SQLite** file (`SqliteStore`: FTS5 BM25 + exact float64 cosine + optional `[fast]` NumPy pre-filter; `PgVectorStore` experimental partial) |
+| Graph store | SQLite relational `edges` table + bounded in-memory BFS/PPR traversal |
+| LLM router | Built-in stdlib HTTPS providers (`urllib`); default **Gemini 2.0 Flash** (free tier) → fallback **gpt-4o-mini** / local **Ollama** (optional LiteLLM per [ADR-031](DECISIONS.md)) |
+| Optional daemon & sync relay | Stdlib `ThreadingHTTPServer` (`helix dashboard` / daemon `127.0.0.1:8787`; optional `helix relay` HTTP sync server + `S3Backend` / `LocalDirSync`) |
+| Dashboard | Static JS bundled in `helix-cli` (`helix dashboard`) + scaffolded React UI (`apps/dashboard`, TypeScript + React + Vite + Tailwind) |
 | Crypto | libsodium / PyNaCl — XChaCha20-Poly1305 (encrypt), Ed25519 (sign) |
 | Lint / format / types | `ruff`, `black`, `mypy` (Python); `eslint`, `prettier` (TS) |
 | Tests | `pytest` (+ `pytest-cov`); `vitest` (TS) |

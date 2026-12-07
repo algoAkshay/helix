@@ -38,7 +38,7 @@ The smallest thing that delivers the core value with zero cost and no network.
 - ☑ Deterministic (no-LLM) extractor + local embeddings (dependency-free hashing default;
   `fastembed` bge-small auto-used when installed)
 - ☑ Stores: one SQLite file (vectors + relational graph + FTS + history); transactional writes
-  (`sqlite-vec` is an optional accelerator; brute-force cosine is the default)
+  (brute-force float64 cosine default, with optional `[fast]` NumPy screening; `sqlite-vec` ANN remains future work)
 - ☑ Consolidation (ADD/UPDATE/NOOP/SUPERSEDE, bi-temporal) + basic conflict resolution
 - ☑ Hybrid retrieval (dense + keyword → RRF → rank → MMR) + graph (PPR-lite) expansion
 - ☑ Read-time decay/salience + SM-2 reinforcement; `maintain` decay-archival

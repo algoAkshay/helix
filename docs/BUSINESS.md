@@ -1,6 +1,6 @@
 # Helix — Business Model & GTM
 
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [PRD](PRD.md) · [Roadmap](../ROADMAP.md) · [Decisions](../DECISIONS.md) · [Evaluation](EVALUATION.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [PRD](PRD.md) · [Roadmap](https://github.com/algoAkshay/helix/blob/main/ROADMAP.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) · [Evaluation](EVALUATION.md)
 
 > **Decisions of record.** This document operationalizes **ADR-028** (business model & pricing principles) and **ADR-009** (Apache-2.0 license choice). Where this document and those ADRs disagree, the ADRs win. Pricing and competitor numbers are mid-2026 point-in-time and should be re-verified before any external use.
 

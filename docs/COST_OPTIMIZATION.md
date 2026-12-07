@@ -1,6 +1,6 @@
 # Helix — Cost Optimization
 
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD §8](TSD.md) · [ADR-006](../DECISIONS.md) · [ADR-007](../DECISIONS.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD §8](TSD.md) · [ADR-006](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) · [ADR-007](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
 **Goal: the default configuration costs $0 and ≥ 90% of active users never incur API spend
 (PRD §9), without crippling the product.** Cost is treated as an architectural invariant, not
@@ -12,7 +12,7 @@ a tuning afterthought.
 
 | Cost source | Naive approach | Helix approach | Result |
 |---|---|---|---|
-| Embeddings (highest volume) | Cloud embedding per memory | **Local** `fastembed` bge-small | $0, offline |
+| Embeddings (highest volume) | Cloud embedding per memory | **Local** `HashingEmbedder` default / optional `fastembed` bge-small | $0, offline |
 | Fact extraction | LLM call per message | **Heuristic gate** drops most; LLM only when needed | ~0 calls for most turns |
 | Which LLM, when used | Premium model always | **Gemini 2.0 Flash free tier** → `gpt-4o-mini` fallback | free-tier-first |
 | Repeated/identical work | Re-call every time | **Response cache** keyed by input hash | pay once |
@@ -64,7 +64,7 @@ so most are dropped here — which is what keeps default cost at ~$0 even with a
 
 ## 4. Free-tier-first LLM router
 
-Policy (LiteLLM under the hood, [ADR-007](../DECISIONS.md)):
+Policy (LiteLLM under the hood, [ADR-007](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)):
 
 1. If `HELIX_LLM_PROVIDER=none` or no key → **deterministic** extractor (always $0).
 2. Else prefer **Gemini 2.0 Flash** (free tier) for extraction/consolidation.
@@ -81,7 +81,7 @@ Every call is **cached** (hash of prompt + inputs), **batched** where possible, 
   deterministic path.
 - **Cost telemetry (local):** the dashboard shows calls, tokens, estimated spend, and
   gate-drop rate, so a user can *see* they're at $0.
-- **No surprise upgrades:** raising default cost requires an ADR ([CLAUDE.md](../CLAUDE.md) rule 3).
+- **No surprise upgrades:** raising default cost requires an ADR ([CLAUDE.md](https://github.com/algoAkshay/helix/blob/main/CLAUDE.md) rule 3).
 
 ## 6. Quality ladder (you choose where to sit)
 

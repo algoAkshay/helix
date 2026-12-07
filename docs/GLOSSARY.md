@@ -1,7 +1,7 @@
 # Helix — Glossary
 
 Shared vocabulary for the project. If a term here conflicts with code, the code is wrong —
-fix it (spec-first invariant, [CLAUDE.md](../CLAUDE.md)).
+fix it (spec-first invariant, [CLAUDE.md](https://github.com/algoAkshay/helix/blob/main/CLAUDE.md)).
 
 | Term | Definition |
 |---|---|
@@ -32,7 +32,7 @@ fix it (spec-first invariant, [CLAUDE.md](../CLAUDE.md)).
 | **LLM router** | The component that picks/falls back across LLMs (free-tier-first) — or none at all. |
 | **Deterministic extractor** | The no-LLM, rules+embeddings extractor; the $0 floor. |
 | **Daemon** | The local Helix process hosting the engine for CLI, MCP server, and dashboard. |
-| **ADR** | Architecture Decision Record — an entry in [`DECISIONS.md`](../DECISIONS.md). |
+| **ADR** | Architecture Decision Record — an entry in [`DECISIONS.md`](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md). |
 | **Episodic / semantic / procedural** | The three long-term memory shapes Helix models (events / durable facts / skills), plus a cross-cutting entity graph. |
 | **Working memory** | The live agent context window — used, but never Helix's system of record. |
 | **CLS (Complementary Learning Systems)** | The fast-episodic-trains-slow-semantic model behind the two-stage write path. |

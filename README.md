@@ -22,7 +22,7 @@ One memory. Every agent. Owned by you.
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![local-first](https://img.shields.io/badge/local--first-yes-brightgreen)
 ![cost](https://img.shields.io/badge/default%20cost-%240%2Fmo-brightgreen)
-![tests](https://img.shields.io/badge/tests-188%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-372%20passing-brightgreen)
 ![version](https://img.shields.io/badge/version-0.1.1--alpha-blue)
 
 </div>
@@ -106,12 +106,18 @@ Every node is timestamped, sourced, confidence-scored, and editable.
 
 ## Quick start
 
-These commands work today (run from source during alpha; once published on PyPI it'll be
-`pipx install helix-dna`):
+These commands work today from a local checkout or locally built wheels (not yet published to PyPI; once published it'll be `pip install helix-dna` or `pipx install helix-dna`):
 
 ```bash
-# from a clone: put the packages on the path, then use the `helix` CLI
-uv sync                       # or: pip install pynacl mcp typer rich fastembed
+# Minimal local install from source (zero third-party runtime deps in helix-dna-core;
+# no fastembed, torch, numpy, or Postgres required):
+pip install -e packages/helix-core -e packages/helix-mcp -e packages/helix-cli
+
+# Optional fast NumPy cosine screening (recommended for >1k memories or Python 3.11):
+pip install "packages/helix-core[fast]"
+
+# Optional local semantic embeddings (downloads fastembed + ONNX model on first use):
+pip install "packages/helix-core[embeddings]"
 
 helix init                    # create your local strand
 helix add "We chose Postgres over Mongo for billing — needs ACID." --scope project:billing
@@ -179,10 +185,16 @@ dumps memory as human-readable Markdown; `relay` runs a thin sync server.)
 | [Glossary](docs/GLOSSARY.md) | Shared vocabulary |
 | [CLAUDE.md](CLAUDE.md) | Guidance for AI agents working *in this repo* |
 
+**Docs site (Cloudflare Pages / MkDocs Material)**
+
+- **Dependencies:** [`requirements-docs.txt`](requirements-docs.txt) (`mkdocs`, `mkdocs-material`, `pymdown-extensions`)
+- **Build command:** `pip install -r requirements-docs.txt && mkdocs build`
+- **Build output directory:** `site`
+- **GitHub Actions:** [`.github/workflows/docs.yml`](.github/workflows/docs.yml) is `workflow_dispatch`-only so Cloudflare Pages Git deployments do not race automatic `gh-pages` pushes.
+
 ## Project status
 
-**Alpha — working.** The core product is built and tested (67 tests; ruff + black + mypy
-clean). Shipped so far:
+**Alpha — working.** The core product is built and tested (372 Python tests passed, 3 skipped with `[fast]` `numpy`; 371 passed, 4 skipped pure-stdlib; plus 5 mocked-`fetch` TypeScript SDK tests; ruff + black + mypy clean). Shipped so far:
 
 - **Local memory** ($0/offline): redact → gate → extract → embed → consolidate → store, with
   hybrid (dense + keyword + graph) retrieval, decay/reinforcement, and bi-temporal facts.
@@ -221,6 +233,48 @@ evolution benchmark** (`helix eval-evolution`) then proves it end-to-end across 
 
 Still phased (see the [Roadmap](ROADMAP.md)): BLAKE3 + S3 sync backend, PyPI packaging, and the
 portable-memory open standard.
+
+## Performance
+
+Measured back-to-back on `Windows 11 (10.0.26300, AMD64 Family 25 Model 80, 16 CPUs)`, `Python 3.12.1`, with the deterministic `hashing` embedder (`HELIX_EMBEDDINGS_PROVIDER=hashing`; 3 runs each, median reported; `numpy==2.5.5` for `[fast]`; set `HELIX_DISABLE_NUMPY=1` to force the pure-stdlib path with identical rankings):
+
+```text
+HELIX_EMBEDDINGS_PROVIDER=hashing python tools/bench_scale.py --workload default --n 5000 --queries 50 --seed 42 --json
+HELIX_EMBEDDINGS_PROVIDER=hashing python tools/bench_scale.py --workload audit --n 5000 --queries 50 --seed 42 --json
+```
+
+| Workload / Scale / Mode | Add Total (s) | Adds / s | Recall p50 (ms) | Recall p95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| `default` 1,000 — baseline (`81a6002`) | 11.392 | 87.779 | 27.235 | 105.063 |
+| `default` 1,000 — pure stdlib | 6.168 | 162.128 | 12.731 | 28.727 |
+| `default` 1,000 — `[fast]` (`numpy`) | 5.483 | 182.366 | 10.169 | 21.910 |
+| `default` 5,000 — baseline (`81a6002`) | 186.429 | 26.820 | 116.027 | 400.091 |
+| `default` 5,000 — pure stdlib | 43.436 | 115.111 | 41.369 | 90.669 |
+| `default` 5,000 — `[fast]` (`numpy`) | 16.602 | 301.177 | 30.284 | 72.840 |
+| `audit` 1,000 — baseline (`81a6002`) | 7.581 | 131.904 | 11.874 | 18.466 |
+| `audit` 1,000 — pure stdlib | 5.253 | 190.354 | 5.765 | 8.105 |
+| `audit` 1,000 — `[fast]` (`numpy`) | 4.927 | 202.950 | 4.844 | 6.988 |
+| `audit` 5,000 — baseline (`81a6002`) | 47.197 | 105.939 | 27.990 | 42.470 |
+| `audit` 5,000 — pure stdlib | 17.638 | 283.483 | 10.620 | 13.631 |
+| `audit` 5,000 — `[fast]` (`numpy`) | 10.286 | 486.087 | 7.262 | 10.803 |
+
+The `default` workload produces ~4,190 unique stored rows (`ADD`) at `N=5000` (with `600 UPDATE`, `109 NOOP`, `101 SUPERSEDE`), whereas the `audit` service-template workload consolidates heavily into ~791 `ADD` rows (`4,209 UPDATE`), explaining the smaller scan working set and higher throughput on `audit`. `81a6002` also failed all FTS5 queries (`WHERE f MATCH ?`) and fell back to `LIKE`, whereas the current code executes FTS5 BM25 directly (`0` fallbacks).
+
+Single-run comparison at `N=5000` (`default`, `numpy` absent, post-FTS5/lock fixes):
+- Python 3.12 (`math.sumprod`): `57.780 s` (`86.535 adds/s`), recall `p50=43.415 ms`, `p95=99.239 ms` (`fingerprint=7aed5f9316569c5e92d9a8b5297c7571d8fb76929333ce52e79a78d18a5d9d7e`).
+- Python 3.11 fallback simulated (`_SUMPROD=None`, `sum(map(operator.mul, ...))`): `94.888 s` (`52.694 adds/s`), recall `p50=59.856 ms`, `p95=151.874 ms` (same fingerprint). Because `151.874 ms` exceeds ADR-016's `150 ms` p95 target, `pip install helix-dna-core[fast]` (`numpy`) is recommended for larger strands or Python 3.11 environments (live Python 3.11 runtime was not installed on the test machine and is NOT verified).
+
+Cache memory & limits: `SqliteStore` bounds the in-process vector cache at both `50,000` active vectors and `HELIX_VEC_CACHE_MAX_BYTES` (`268435456` / 256 MiB by default; set `0` to disable caching and use the streaming SQLite fallback; estimated ~111 MiB steady at `dim=256` and ~160 MiB at `dim=384` with `[fast]` NumPy at 50k rows). Access across `ThreadingHTTPServer` worker threads (`daemon.py`) is serialized by an `RLock` inside `SqliteStore`.
+
+## Status and limitations
+
+- **Default deployment model**: Helix is local-first (`SQLite` file + CLI + `helix-mcp`); nothing requires hosting. Relay (`relay.py`), HTTP storage, S3 (`S3Backend`), and Postgres (`PgVectorStore`) are optional, self-hosted extras.
+- **`PgVectorStore` is experimental and NOT at parity**: compared to `SqliteStore`, it lacks `statuses` filtering on `vector_search` and `keyword_search`, erasure/tombstones (`delete_memory`, `add_tombstone`, `is_tombstoned`, `tombstone_count`), the hash-chained audit log (`add_audit`, `audit_log`, `verify_audit`), `edges_by_relation`, `set_status`, `get_memories`, `neighbor_ids`, `incr_meta`, `history_count`, and `backup_to`. Unsupported paths raise `NotImplementedError` pointing to `SqliteStore`. Live Postgres was not tested (`test_pgvector_store_roundtrip` skipped without `HELIX_TEST_PG_DSN`).
+- **S3 sync (`S3Backend`) is mocked-tested only**: verified with a fake in-memory `boto3` client in `test_sync.py` (URI parsing, `put`/`get`/missing-key handling, prefix scoping, `ContinuationToken` pagination, error propagation, encrypted `.dna` roundtrip). Live S3 / Cloudflare R2 was not tested.
+- **TypeScript SDK, Dashboard, and VS Code extension**: `@helix-dna/sdk` passes `tsc --noEmit`, `tsup` build, and 5 mocked-`fetch` Vitest tests; `@helix-dna/dashboard` passes `tsc --noEmit` and `vite build`; `editors/vscode` passes `tsc -p ./`. Runtime execution in a live browser, VS Code extension host, or against a live daemon was not tested. (`daemon.py` binds `127.0.0.1:8787` and rejects non-loopback `Host`/`Origin` headers with HTTP 403.)
+- **Embedder & retrieval quality**: `helix eval`, `helix eval-evolution`, and `tools/eval_fts5_sanity.py` were measured only with the deterministic `hashing` embedder (`fastembed` was not installed or verified).
+- **FTS5 keyword fix & sanity check**: prior code queried `WHERE f MATCH ?` against `memories_fts`, failing every FTS5 query (`no such column: f`) and silently falling back to `LIKE`. Fixed to `WHERE memories_fts MATCH ?` with Unicode word tokenization and double-quoted FTS5 terms (`0` fallbacks). On a small synthetic set (`tools/eval_fts5_sanity.py`: 42 facts across 3 scopes, 30 queries, `hashing` embedder only — embedder-dependent), sparse `keyword_fts5` scored `precision@5=0.711 / recall@5=0.867 / mrr=0.867` vs `keyword_like` `0.621 / 0.867 / 0.867`; `vector_only` scored `0.193 / 0.933 / 0.894`, `hybrid_fts5` `0.193 / 0.933 / 0.917`, and `hybrid_like` `0.200 / 0.967 / 0.907`.
+- **Scale & Python 3.11 performance**: performance figures come from one Windows 11 host (`Python 3.12.1`, `hashing` embedder, 50 queries). Exact brute-force scan checks all candidates in scope (`O(N)` per write/recall) and will not scale to `10^5+` items. With `numpy` absent, the simulated Python 3.11 fallback (`_SUMPROD=None`) measured `151.874 ms` p95 at 5,000 `default` facts (exceeding ADR-016's `150 ms` p95 target); `pip install helix-dna-core[fast]` is recommended for larger strands or Python 3.11. Live Python 3.11 execution was not verified locally (3.11 is not installed on the test machine), and `.github/workflows/ci.yml` was YAML-validated locally only (not run on GitHub Actions).
 
 ## License
 

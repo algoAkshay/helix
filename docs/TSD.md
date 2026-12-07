@@ -1,7 +1,7 @@
 # Helix — Technical Specification Document (TSD)
 
 **Status:** Draft v1 · **Last updated:** 2026-06-18
-**Related:** [PRD](PRD.md) · [System Architecture](SYSTEM_ARCHITECTURE.md) · [Memory Model](MEMORY_MODEL.md) · [Retrieval](RETRIEVAL.md) · [Consolidation](CONSOLIDATION.md) · [DNA Format](DNA_FORMAT.md) · [Sync](SYNC.md) · [API Reference](API_REFERENCE.md) · [Cost](COST_OPTIMIZATION.md) · [Security](SECURITY_MODEL.md) · [Decisions](../DECISIONS.md)
+**Related:** [PRD](PRD.md) · [System Architecture](SYSTEM_ARCHITECTURE.md) · [Memory Model](MEMORY_MODEL.md) · [Retrieval](RETRIEVAL.md) · [Consolidation](CONSOLIDATION.md) · [DNA Format](DNA_FORMAT.md) · [Sync](SYNC.md) · [API Reference](API_REFERENCE.md) · [Cost](COST_OPTIMIZATION.md) · [Security](SECURITY_MODEL.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
 > **v2 note (2026-06-18):** the algorithms in §6 are now specified in depth in dedicated,
 > research-cited docs — retrieval → [Retrieval](RETRIEVAL.md) (hybrid+RRF+PPR+MMR); memory
@@ -28,7 +28,7 @@ Helix is a pipeline wrapped around an embedded store, fronted by MCP:
 
 Everything runs in a single local process by default (the **Helix daemon**), with the CLI,
 MCP server, and dashboard as clients/front-ends. No network is required for any core path
-([ADR-001](../DECISIONS.md)).
+([ADR-001](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)).
 
 ---
 
@@ -36,16 +36,16 @@ MCP server, and dashboard as clients/front-ends. No network is required for any 
 
 | Concern | Choice | ADR |
 |---|---|---|
-| Core language | Python 3.11+, `uv` | [ADR-004](../DECISIONS.md) |
-| Interface | MCP server | [ADR-003](../DECISIONS.md) |
-| Vector store | `sqlite-vec` (embedded) | [ADR-005](../DECISIONS.md) |
-| Graph store | SQLite tables + NetworkX projections | [ADR-005](../DECISIONS.md) |
-| Embeddings | local `fastembed` bge-small (default); cloud optional | [ADR-006](../DECISIONS.md) |
-| LLM router | LiteLLM; Gemini 2.0 Flash → gpt-4o-mini; optional | [ADR-007](../DECISIONS.md) |
-| Portable format | signed+encrypted SQLite bundle `.dna` | [ADR-008](../DECISIONS.md) |
-| Crypto | PyNaCl/libsodium: XChaCha20-Poly1305 + Ed25519 + Argon2id | [ADR-008](../DECISIONS.md) |
-| Dashboard | React + Vite + Tailwind (TS) | [ADR-004](../DECISIONS.md) |
-| Optional sync API | FastAPI | [ADR-010](../DECISIONS.md) |
+| Core language | Python 3.11+, `uv` | [ADR-004](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) |
+| Interface | MCP server | [ADR-003](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) |
+| Vector store | SQLite `vectors` `BLOB` (`float32 array('f')`) + bounded RAM cache (50k rows / `HELIX_VEC_CACHE_MAX_BYTES=256 MiB`) + optional `[fast]` NumPy float32 screening | [ADR-005](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) |
+| Graph store | SQLite `edges` table + batched BFS (`neighbor_ids`) | [ADR-005](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) |
+| Embeddings | `HashingEmbedder` (256d, zero-dep floor); `fastembed` `bge-small` optional (`384d`); cloud optional | [ADR-006](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) |
+| LLM router | Stdlib `urllib` HTTP client (Gemini / OpenAI / Ollama); optional | [ADR-007](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) |
+| Portable format | Signed + encrypted SQLite zip bundle `.dna` (XChaCha20-Poly1305 stream + Ed25519 + Argon2id + BLAKE2b Merkle) | [ADR-008](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) |
+| Crypto | PyNaCl/libsodium: XChaCha20-Poly1305 + Ed25519 + Argon2id | [ADR-008](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) |
+| Dashboard | Built-in stdlib HTML UI on `127.0.0.1:8787` (default); optional scaffolded React+Vite UI (`apps/dashboard`) | [ADR-004](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) |
+| Optional sync backends | Local directory (`dir:`), HTTP object store, hardened stdlib HTTP relay (`relay.py`), mocked-tested `S3Backend`, experimental `PgVectorStore` | [ADR-010](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) |
 
 ---
 
@@ -104,7 +104,7 @@ Full reference: [MCP Integration](MCP_INTEGRATION.md). Tools (names are stable, 
 | `memory.context` | `scope?`, `budget_tokens?` | a packed context block | one-call "give me what matters" |
 
 Resources: `helix://graph` (read-only graph view), `helix://strand/manifest` (metadata).
-The surface is intentionally tiny; growth requires an ADR ([ADR-003](../DECISIONS.md)).
+The surface is intentionally tiny; growth requires an ADR ([ADR-003](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)).
 
 **Token discipline.** `memory.context` and `memory.search` accept a `budget_tokens` and pack
 results greedily by rank under that budget, so agents never blow their context window.
@@ -143,30 +143,29 @@ Relations e.g. `works_on`, `depends_on`, `decided_by`, `prefers`, `contradicts`,
 **Provenance** — every node/edge records what produced it (which slice, which extractor,
 which model) so the user can always answer "why does it think this?"
 
-### 5.2 Physical model — one SQLite file per strand ([ADR-005](../DECISIONS.md))
-Tables: `memories`, `edges`, `provenance`, `history` (op log), `meta` (schema/embedding
-info). Vectors live in a `sqlite-vec` virtual table `vec_memories(id, embedding)`. Graph
-algorithms (neighbors, subgraph, centrality) run on a **NetworkX** projection built lazily
-from `edges` and cached.
+### 5.2 Physical model — one SQLite file per strand ([ADR-005](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md))
+Tables in `SqliteStore`: `meta`, `memories`, `vectors(id, dim, data BLOB)`, `edges`, `history`,
+`tombstones`, `audit` (BLAKE2b hash-chained), and `memories_fts` (`fts5` virtual table for BM25
+sparse search). `SqliteStore` keeps `check_same_thread=False` guarded by a `threading.RLock` for
+concurrent `daemon.ThreadingHTTPServer` threads and accelerates vector dot products via an
+in-process cache (`50,000` rows / `HELIX_VEC_CACHE_MAX_BYTES = 256 MiB`, invalidated via
+`PRAGMA data_version` / transaction rollback) with `math.sumprod` (`sum(map(operator.mul, ...))`
+on Python 3.11) and optional `[fast]` NumPy float32 screening.
 
 The strand DB is self-describing: `meta` records schema version, embedding provider+model+dim,
 and counts, so any Helix install can open any strand or refuse cleanly.
 
-### 5.3 Store interfaces
-```python
-class VectorStore(Protocol):
-    def upsert(self, id: str, embedding: list[float], payload: dict) -> None: ...
-    def query(self, embedding: list[float], k: int, filters: dict | None = None) -> list[Hit]: ...
-    def delete(self, id: str) -> None: ...
-
-class GraphStore(Protocol):
-    def add_node(self, node: Memory) -> None: ...
-    def add_edge(self, edge: Edge) -> None: ...
-    def neighbors(self, id: str, depth: int = 1) -> list[Memory]: ...
-    def subgraph(self, ids: list[str]) -> Graph: ...
-```
-Interfaces let us swap in Postgres+pgvector or a decentralized backend later
-([ADR-010](../DECISIONS.md)) without touching callers.
+### 5.3 Store interface & `PgVectorStore` parity status
+`SqliteStore` implements the full `Store` surface (`VectorStore`, `GraphStore`, erasure tombstones,
+audit log, `backup_to`, status-aware searches). `PgVectorStore` (`stores/pgvector_store.py`) is
+**EXPERIMENTAL and NOT at parity** with `SqliteStore`: it covers basic `upsert_memory`, `add_edge`,
+`add_history`, `get_memory`, `all_memories`, `count`, `vector_search` (active-only),
+`keyword_search` (`ILIKE`, active-only), `neighbors`, `all_edges`, `edge_count`, `history`,
+`fingerprints`, `reembed`, and `get_version`/`bump_version`, while raising `NotImplementedError`
+(pointing to `SqliteStore`) on custom `statuses=` filtering, `delete_memory`, tombstones,
+`add_audit`/`audit_log`/`verify_audit`, `edges_by_relation`, `set_status`, `get_memories`,
+`neighbor_ids`, `incr_meta`, `history_count`, and `backup_to`. Live PostgreSQL execution is NOT
+tested in CI (integration test skips without `HELIX_TEST_PG_DSN`).
 
 ---
 
@@ -264,8 +263,8 @@ path for "two facts meet," whether from one user over time or two users at once.
 Detailed rationale in [Cost Optimization](COST_OPTIMIZATION.md). Mechanisms:
 
 1. **Heuristic gate** (§6.1) — skip the LLM for most slices. Biggest lever.
-2. **Local embeddings by default** ([ADR-006](../DECISIONS.md)) — the high-volume call is free.
-3. **Free-tier-first router** ([ADR-007](../DECISIONS.md)) — Gemini 2.0 Flash free tier before
+2. **Local embeddings by default** ([ADR-006](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)) — the high-volume call is free.
+3. **Free-tier-first router** ([ADR-007](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)) — Gemini 2.0 Flash free tier before
    any paid model; `gpt-4o-mini` only as fallback.
 4. **Response cache** — hash(prompt+inputs) → result; identical extraction/consolidation work
    is never paid for twice.
@@ -284,7 +283,7 @@ Target: ≥ 90% of active users incur **$0** of API spend (PRD §9).
 - Config precedence: CLI flags → `.env`/env vars → `~/.helix/config.toml` → defaults.
 - Secrets (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `HELIX_PASSPHRASE`) come from the environment
   only; never logged, never written into a strand, never sent anywhere except the chosen LLM
-  provider. See [`.env.example`](../.env.example).
+  provider. See [`.env.example`](https://github.com/algoAkshay/helix/blob/main/.env.example).
 
 ---
 
@@ -340,4 +339,4 @@ CI runs the full matrix; the no-key/offline path is tested as a first-class conf
 - Graph store: keep NetworkX projection, or adopt embedded Kuzu when strands get large?
 - Re-embedding cost/UX when a user switches embedding providers on a big strand.
 
-Tracked alongside [PRD §12](PRD.md) and resolved via [`DECISIONS.md`](../DECISIONS.md).
+Tracked alongside [PRD §12](PRD.md) and resolved via [`DECISIONS.md`](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md).

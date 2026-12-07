@@ -1,7 +1,7 @@
 # Helix — System Architecture
 
 **Status:** Draft v1 · **Last updated:** 2026-06-18
-**Related:** [PRD](PRD.md) · [TSD](TSD.md) · [DNA Format](DNA_FORMAT.md) · [Security](SECURITY_MODEL.md) · [Decisions](../DECISIONS.md)
+**Related:** [PRD](PRD.md) · [TSD](TSD.md) · [DNA Format](DNA_FORMAT.md) · [Security](SECURITY_MODEL.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
 This document is the "how it all fits together" view: topology, data flow, trust boundaries,
 deployment, scaling, and the monorepo layout. Diagrams are ASCII so they live in the repo and
@@ -12,14 +12,14 @@ diff cleanly.
 ## 1. Architectural principles
 
 1. **Local-first core.** The whole engine runs on the user's machine; the network is optional
-   ([ADR-001](../DECISIONS.md)).
-2. **One protocol to reach every agent.** MCP is the front door ([ADR-003](../DECISIONS.md)).
+   ([ADR-001](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)).
+2. **One protocol to reach every agent.** MCP is the front door ([ADR-003](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)).
 3. **The strand is the unit of truth and portability.** A single self-describing, signed,
-   encrypted SQLite file ([ADR-005](../DECISIONS.md), [ADR-008](../DECISIONS.md)).
+   encrypted SQLite file ([ADR-005](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md), [ADR-008](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)).
 4. **Pluggable everything.** Embeddings, LLM, vector store, graph store sit behind interfaces
    so we can swap local↔cloud↔decentralized without touching callers.
 5. **Cost is an architectural constraint, not a tuning knob.** The gate→local→free-tier
-   pipeline is baked into the data flow ([ADR-007](../DECISIONS.md)).
+   pipeline is baked into the data flow ([ADR-007](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)).
 6. **Fail safe, never corrupt.** Every strand mutation is transactional and reversible.
 
 ---
@@ -178,9 +178,9 @@ experience and the privacy/cost baseline.
 Same, plus a Gemini (free) or OpenAI key for higher-quality extraction. Still ~$0 via
 gate + free tier + cache. Cloud sees only redacted slices.
 
-### T3 — Small team (later, [ADR-010](../DECISIONS.md))
+### T3 — Small team ([ADR-010](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md))
 Each member runs Helix locally; a shared **team strand** is synced via an optional encrypted
-backend (bring-your-own S3/Drive or a thin relay). Merges reconcile members' updates. No
+backend (`LocalDirSync` for synced folders, `HttpSync` / `RelayBackend` via optional `helix relay`, or `S3Backend` — mocked-tested only). Merges reconcile members' updates (`merge_replica`). No
 secrets ever sync. The engine and trust model are unchanged; sync is an add-on.
 
 ### T4 — Power user, fully local LLM
@@ -192,16 +192,12 @@ No topology changes the core; they only flip which pluggable backend is active.
 
 ## 6. Scaling & performance
 
-- **Per-strand capacity:** 10⁵–10⁶ memories on `sqlite-vec` with ANN; well beyond an
-  individual's lifetime of context (NFR-5).
-- **Recall:** p95 < 150 ms via ANN + cached graph projection; ranking is O(N candidates),
-  not O(all).
-- **Write:** background/async; batched extraction amortizes any LLM latency.
-- **Memory footprint:** lazy graph projection, model cache on disk; idle RAM < 200 MB (NFR-11).
-- **Growth management:** decay + compaction keep the working set sharp as the strand grows;
-  archived nodes drop out of the hot ANN index.
-- **Big team strands:** if a single SQLite strand becomes a bottleneck, the store interface
-  allows a Postgres+pgvector backend without API changes ([ADR-010](../DECISIONS.md)).
+- **Per-strand capacity (current implementation):** single-file SQLite (`SqliteStore`) with bounded in-process vector cache (`50,000` vectors / `256 MiB` `HELIX_VEC_CACHE_MAX_BYTES` cap) and exact float64 brute-force cosine scan (+ optional `helix-dna-core[fast]` NumPy float32 pre-filter) plus SQLite FTS5 BM25 keyword search. `sqlite-vec` ANN indexing is **planned / not yet implemented**; exact scans are `O(N)` per scope, measured up to `5,000` memories per strand (see root `README.md` Performance table) and not suited for `10^5+` items without future ANN indexing.
+- **Recall:** target p95 < 150 ms (NFR / ADR-016). Measured at `41.4 ms` p50 / `90.7 ms` p95 pure-stdlib (Python 3.12) and `30.3 ms` p50 / `72.8 ms` p95 with `[fast]` NumPy at `N=5,000` (`default` workload, `hashing` embedder); see root `README.md` for full numbers and Python 3.11 caveats.
+- **Write:** synchronous transactional SQLite write with bounded cache invalidation and `RLock` concurrency; optional `remember_batch` amortizes LLM latency during `helix ingest`.
+- **Memory footprint:** bounded vector cache (`HELIX_VEC_CACHE_MAX_BYTES`, set `0` for streaming fallback) + optional local ONNX model cache on disk when `fastembed` is installed.
+- **Growth management:** decay + archival (`maintain` / `sleep`) keep the working set sharp as the strand grows; archived nodes drop out of active `statuses=("active",)` scans.
+- **Big team strands (`PgVectorStore` status):** `PgVectorStore` (`helix-dna-core[postgres]`) is an **experimental, partial backend (NOT at parity with `SqliteStore`)** — it lacks `statuses` filtering, erasure tombstones, audit logs, and several graph/batch methods, raising `NotImplementedError` where unsupported.
 
 ---
 

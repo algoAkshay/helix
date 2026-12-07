@@ -1,6 +1,6 @@
 # Helix — MCP Integration
 
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD §4](TSD.md) · [API Reference](API_REFERENCE.md) · [Security](SECURITY_MODEL.md) · [ADR-003](../DECISIONS.md) · [ADR-023](../DECISIONS.md) · [ADR-024](../DECISIONS.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD §4](TSD.md) · [API Reference](API_REFERENCE.md) · [Security](SECURITY_MODEL.md) · [ADR-003](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) · [ADR-023](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) · [ADR-024](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
 The Model Context Protocol (MCP) is Helix's primary interface — the one integration that lets
 *every* compatible agent (Claude Code, Cursor, Copilot, Windsurf, ChatGPT desktop, …) read and
@@ -8,7 +8,7 @@ write the same memory. The surface is intentionally small, stable, and versioned
 
 ---
 
-## 1. Server architecture — one daemon, two front doors ([ADR-023](../DECISIONS.md))
+## 1. Server architecture — one daemon, two front doors ([ADR-023](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md))
 
 Helix runs a long-lived **local daemon** (Streamable HTTP bound to `127.0.0.1`) so a single
 shared store/cache serves *all* concurrently-running agents, plus a thin **stdio shim** that
@@ -39,7 +39,7 @@ validates `Origin` (DNS-rebinding defense); see [Security Model](SECURITY_MODEL.
 > agents recall situation→action knowledge, not just facts. The v3 tools make memory *active*:
 > `memory.outcome` closes the credit-assignment loop so proven facts rank higher over time, and
 > `memory.distill` makes Helix the durable sink for an agent's context when it compacts. Surface
-> growth is tracked in [`DECISIONS.md`](../DECISIONS.md) (ADR-003 → ADR-038).
+> growth is tracked in [`DECISIONS.md`](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) (ADR-003 → ADR-038).
 
 Design rules:
 - **Token-budgeted:** recall tools accept `budget_tokens` and pack greedily by rank so an
@@ -59,9 +59,11 @@ Design rules:
 
 ## 4. Connecting agents
 
-`helix connect <agent>` writes the correct MCP config for each tool. Examples (illustrative):
+`helix connect <agent>` writes the MCP server entry (`helix-mcp serve --stdio`) cleanly and
+idempotently into each supported client (`claude-code`, `claude-desktop`, `cursor`, `windsurf`,
+`vscode`, `gemini`, `zed`, `codex`), or any custom client config with `--path` / `--key`. Example:
 
-**Claude Code** (`.mcp.json` / settings):
+**Claude Code** (`~/.claude.json`):
 ```jsonc
 {
   "mcpServers": {
@@ -97,7 +99,7 @@ local Helix strand over MCP.
 ## 6. Versioning & stability
 
 - The tool/resource surface is **semver'd**; agents negotiate the MCP protocol version.
-- **Growing the surface requires an ADR** ([ADR-003](../DECISIONS.md)) and an update to this
+- **Growing the surface requires an ADR** ([ADR-003](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)) and an update to this
   doc — keeping it small is a feature, not a limitation.
 - Non-MCP agents are reached via the SDK or via `export`/`import` as a fallback.
 

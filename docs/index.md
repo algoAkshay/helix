@@ -24,6 +24,27 @@ in one SQLite file, and a portable, signed, encrypted **`.dna`** strand you can 
 The decision log (ADRs), roadmap, changelog, and source live in the
 [GitHub repository](https://github.com/algoAkshay/helix).
 
-!!! note "Status"
-    Working alpha (v0.1.0). The core product is built and tested; see the repository's
-    `ROADMAP.md` for what's next.
+!!! note "Status & deployment model"
+    Alpha (`v0.1.1`). Core engine, CLI (`helix`), MCP server (`helix-mcp`), and `.dna` codec run
+    locally on your machine over SQLite (`372 passed, 3 skipped` with `[fast]` `numpy`; `371 passed, 4 skipped`
+    pure-stdlib; `5` mocked-`fetch` TypeScript SDK tests). Python packages are validated locally as
+    wheels/sdists and configured for PyPI Trusted Publishing (not yet published to PyPI);
+    optional Postgres (`PgVectorStore`) is experimental and S3 sync is mocked-tested only.
+
+## Install & agent setup (verified from source / built wheels)
+
+```bash
+# Run from a local clone (no fastembed/numpy required)
+pip install -e packages/helix-core -e packages/helix-mcp -e packages/helix-cli
+
+# Or add fastembed (semantic embeddings) / [fast] (NumPy vector screening)
+pip install "packages/helix-core[fast]"
+```
+
+Connect supported agents over MCP (`helix connect <agent>` supports `claude-code`, `claude-desktop`,
+`cursor`, `windsurf`, `vscode`, `gemini`, `zed`, `codex`, or `--path` for custom clients):
+
+```bash
+helix init
+helix connect cursor
+```

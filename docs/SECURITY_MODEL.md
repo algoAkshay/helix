@@ -1,6 +1,6 @@
 # Helix — Security & Privacy Model
 
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [SECURITY.md](../SECURITY.md) · [DNA Format](DNA_FORMAT.md) · [TSD](TSD.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [SECURITY.md](https://github.com/algoAkshay/helix/blob/main/SECURITY.md) · [DNA Format](DNA_FORMAT.md) · [TSD](TSD.md)
 
 Helix stores a developer's most sensitive asset — their accumulated context and decisions —
 so security and privacy are foundational, not features. This document is the threat model and
@@ -50,11 +50,23 @@ Details in [DNA Format](DNA_FORMAT.md) §3–§5.
 
 - Provider keys and passphrases are read from the **environment only**; never logged, never
   written into a strand, never sent anywhere except the chosen LLM provider.
-- **Tiered redaction at ingest *and* outbound** ([ADR-025](../DECISIONS.md), [Privacy & Compliance](PRIVACY_COMPLIANCE.md)):
-  a pipeline of regex/checksum → **entropy secret-scan (detect-secrets + gitleaks)** →
-  **Presidio NER** removes secrets/PII *before* storage **and** before any LLM payload leaves
-  the device — so "secrets never leave your machine" is literally true. The invariant holds
-  across `write`, `import`, and `merge`. Redaction is defense-in-depth (no detector is complete).
+- **Deterministic stdlib redaction at ingest *and* outbound** ([ADR-025](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md),
+  [Privacy & Compliance](PRIVACY_COMPLIANCE.md)): currently implemented in `helix_core/redaction.py`
+  using pure-stdlib patterns (no external `detect-secrets`/`gitleaks`/Presidio NER dependencies yet).
+  - *Secrets* (always masked with `«redacted»`, irreversible): PEM private-key blocks, known
+    provider tokens (`sk-`, `AIza`, `gh[pousr]_`, `github_pat_`, `xox*`, Stripe, `AKIA`/`ASIA`, JWT,
+    `glpat-`, `npm_`, `dop_v1_`, `SG.`), `Bearer` and `Authorization:` headers (`Basic`, `Token`,
+    `ApiKey`, `Digest`, `%20`-delimited), `X-API-Key:` / `X-Auth-Token:` headers, JSON/dict double-
+    and single-quoted or unquoted assignments (`api_key`, `secret`, `token`, `password`, `passwd`,
+    `client_secret`), `scheme://user:pass@host` URIs, and mixed-charset high-entropy blobs
+    (`>= 24 chars`, Shannon entropy `>= 4.0 bits/char`). Trailing punctuation is preserved;
+    regression tests cover idempotence and `< 0.5 s` bounds on 10k-char adversarial inputs.
+  - *PII* (masked with `«pii»` when `Config.redact_pii=True`, the engine default): email, SSN,
+    Luhn-validated card numbers, stdlib `ipaddress.IPv6Address`-validated IPv6, IPv4, and phones.
+  - *Limitations*: rule/entropy detectors cannot recognize arbitrary natural-language names,
+    unstructured passwords without labels, or non-standard secret prefixes under 24 chars without
+    a key/header prefix; false positives can still occur on non-secret mixed strings over 24 chars
+    with high Shannon entropy.
 - Crash dumps and logs are redacted; content never appears in logs.
 
 ## 6. Threats & mitigations
@@ -80,7 +92,7 @@ Details in [DNA Format](DNA_FORMAT.md) §3–§5.
 - **Right to forget / erase.** Any fact can be soft-deleted (recoverable) and then purged;
   the whole strand can be destroyed by deleting one file and the key.
 
-## 8. The agent-exfiltration problem & the lethal trifecta ([ADR-024](../DECISIONS.md))
+## 8. The agent-exfiltration problem & the lethal trifecta ([ADR-024](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md))
 
 Helix is, by design, the **private-data leg of the "lethal trifecta"** (private data + untrusted
 content + exfiltration ability). Because any connected agent can call `memory.search`, a
@@ -111,4 +123,4 @@ agent read. See [MCP Integration](MCP_INTEGRATION.md) and [Consolidation](CONSOL
 - [ ] Per-agent access controls + audit log shipped before broad MCP exposure.
 - [ ] Dependency audit + lockfile pinning + SBOM.
 
-(Disclosure process: [SECURITY.md](../SECURITY.md).)
+(Disclosure process: [SECURITY.md](https://github.com/algoAkshay/helix/blob/main/SECURITY.md).)

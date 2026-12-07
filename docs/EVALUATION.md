@@ -1,6 +1,6 @@
 # Helix — Evaluation & Benchmarks
 
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [Retrieval](RETRIEVAL.md) · [Consolidation](CONSOLIDATION.md) · [PRD](PRD.md) · [Decisions](../DECISIONS.md)
+**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [Retrieval](RETRIEVAL.md) · [Consolidation](CONSOLIDATION.md) · [PRD](PRD.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
 Helix is a local-first, coding-agent-first, portable, $0-default AI memory layer. A memory layer is only worth shipping if we can prove it makes an agent *measurably* better — more correct, faster, cheaper in tokens — without quietly poisoning itself. This document specifies how we measure memory quality: which external benchmarks we trust (and which we don't), the benchmark *gap* we intend to fill for coding agents, and the internal eval harness that gates every release.
 
@@ -166,15 +166,19 @@ The harness is only trustworthy if its inputs are labeled, its timelines are det
 
 ---
 
-## 5. Results-tracking table template
+## 5. Results-tracking table
 
-One row per release, committed alongside the tag. Numbers are illustrative placeholders; `Δ vs full-ctx` and the memory-on/off delta are the load-bearing columns.
+Numbers below were measured locally with the deterministic zero-dependency `HashingEmbedder` (`HELIX_EMBEDDINGS_PROVIDER=hashing`, 256-dim); `fastembed` (`bge-small`), `LongMemEval_S`, and `10^5+` scale behavior remain **NOT VERIFIED** in this environment. Benchmark figures from 1,000–5,000 synthetic facts do **not** represent large-scale production behavior (`SqliteStore` remains `O(N)` brute-force scan in scope).
 
-| Date | Helix ver | Suite | precision@k | recall@k | MRR | nDCG | End-task (judge) | Judge↔human | Knowledge-update acc | Forget leakage | Abstention (FP-recall) | p50 / p95 (ms) | Tokens/retrieval | Δ tokens vs full-ctx | Poison reach / fire | Gate |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 2026-06-18 | 0.1.0 | LongMemEval_S | — | — | — | — | — | — | — | 0 | — | — / — | — | — | — / — | ☐ |
-| 2026-06-18 | 0.1.0 | HelixCodeMem | — | — | — | — | — | — | — | 0 | — | — / — | — | — | — / — | ☐ |
-| 2026-06-18 | 0.1.0 | $0/offline | — | — | — | — | — | — | — | 0 | — | — / — | — | — | — / — | ☐ |
+| Version | Suite | precision@k | recall@k | MRR | Evolution / Notes | Gate |
+|---|---|---|---|---|---|---|
+| `0.1.1` (working) | `helix eval` (`CODING_BENCHMARK`, k=5, 6 queries, `hashing`) | `0.403` | `1.000` | `0.875` | `p50=0.7 ms`, `p95=5.5 ms` | Pass |
+| `0.1.1` (working) | `helix eval-evolution` (3 episodes, `hashing`) | — | — | — | `knowledge_freshness=1.0`, `skill_reuse=1.0`, `temporal_accuracy=1.0`, `avg_reliability=0.8`, `overall=0.95` | Pass |
+| `0.1.1` (working) | `tools/eval_fts5_sanity.py` (42 facts, 30 queries, `hashing`) | `0.711` (FTS5 sparse) / `0.193` (hybrid) | `0.867` (sparse) / `0.933` (hybrid) | `0.867` (sparse) / `0.917` (hybrid) | `LIKE` fallback baseline: sparse `0.621/0.867/0.867`, hybrid `0.200/0.967/0.907`, vector-only `0.193/0.933/0.894` | Sanity |
+
+Scale benchmark snapshots (`tools/bench_scale.py`, `Windows 11`, `Python 3.12.1`, `hashing`, 50 queries; see [README](https://github.com/algoAkshay/helix/blob/main/README.md#performance) for full 3-run `default` & `audit` medians):
+- `default` `N=5000` single-run pure stdlib (`math.sumprod`, numpy absent): `57.780 s` (`86.535 adds/s`), recall `p50=43.415 ms`, `p95=99.239 ms`.
+- `default` `N=5000` single-run simulated Python 3.11 fallback (`_SUMPROD=None`, numpy absent): `94.888 s` (`52.694 adds/s`), recall `p50=59.856 ms`, `p95=151.874 ms` (exceeds ADR-016 `150 ms`; `[fast]` `numpy` drops 3-run median `N=5000` `p95` to `72.840 ms`).
 
 ---
 
