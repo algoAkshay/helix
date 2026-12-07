@@ -97,24 +97,34 @@ def connect(
         key = key_override
     entry = {"type": "stdio", **BASE_ENTRY} if needs_type else dict(BASE_ENTRY)
 
+    existing_raw: str | None = path.read_text(encoding="utf-8") if path.exists() else None
     if fmt == "toml":
-        existing = path.read_text(encoding="utf-8") if path.exists() else ""
+        existing = existing_raw or ""
         already = f"[mcp_servers.{SERVER_NAME}]" in existing
         new_text = existing if already else existing + _toml_snippet()
         preview = _toml_snippet().strip()
     else:
-        data = {}
-        if path.exists():
+        data: dict = {}
+        if existing_raw is not None and existing_raw.strip():
             try:
-                data = json.loads(path.read_text(encoding="utf-8") or "{}")
-            except json.JSONDecodeError:
-                data = {}
+                parsed = json.loads(existing_raw)
+            except json.JSONDecodeError as exc:
+                raise ValueError(
+                    f"cannot parse existing JSON in {path} (comments/trailing commas or invalid JSON); "
+                    "back it up and merge the snippet from --print manually."
+                ) from exc
+            if not isinstance(parsed, dict):
+                raise ValueError(f"expected top-level JSON object in {path}")
+            data = parsed
         data.setdefault(key, {})[SERVER_NAME] = entry
         new_text = json.dumps(data, indent=2)
         preview = json.dumps({key: {SERVER_NAME: entry}}, indent=2)
 
     if not dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)
+        if existing_raw is not None and new_text != existing_raw:
+            bak_path = path.with_name(path.name + ".bak")
+            bak_path.write_text(existing_raw, encoding="utf-8")
         path.write_text(new_text, encoding="utf-8")
 
     return {

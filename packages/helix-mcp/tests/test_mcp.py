@@ -247,3 +247,34 @@ def test_cli_help_does_not_start_server(monkeypatch, capsys):
         srv.main()
         captured = capsys.readouterr()
         assert captured.out.strip()
+
+
+def test_connect_creates_backup_and_preserves_siblings(tmp_path: Path) -> None:
+    cfg = tmp_path / "mcp.json"
+    original = json.dumps({"mcpServers": {"other": {"command": "other-mcp"}}, "theme": "dark"})
+    cfg.write_text(original, encoding="utf-8")
+
+    connect(
+        "cursor", home=tmp_path, cwd=tmp_path, path_override=str(cfg), key_override="mcpServers"
+    )
+
+    bak = tmp_path / "mcp.json.bak"
+    assert bak.exists()
+    assert bak.read_text(encoding="utf-8") == original
+    merged = json.loads(cfg.read_text(encoding="utf-8"))
+    assert merged["mcpServers"]["other"] == {"command": "other-mcp"}
+    assert "helix" in merged["mcpServers"]
+    assert merged["theme"] == "dark"
+
+
+def test_connect_refuses_to_overwrite_unparseable_json_or_jsonc(tmp_path: Path) -> None:
+    cfg = tmp_path / "settings.json"
+    jsonc_orig = '// user comment\n{\n  "editor.fontSize": 14,\n}\n'
+    cfg.write_text(jsonc_orig, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="parse|backup|JSON"):
+        connect(
+            "vscode", home=tmp_path, cwd=tmp_path, path_override=str(cfg), key_override="servers"
+        )
+
+    assert cfg.read_text(encoding="utf-8") == jsonc_orig

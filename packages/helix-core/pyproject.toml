@@ -5,6 +5,7 @@ description = "Helix engine: extraction, stores, retrieval, consolidation, and t
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
+authors = [{ name = "algoAkshay" }]
 keywords = ["ai", "memory", "mcp", "agents", "local-first", "portable"]
 classifiers = [
   "Development Status :: 3 - Alpha",

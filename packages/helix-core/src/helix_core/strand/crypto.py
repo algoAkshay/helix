@@ -30,7 +30,8 @@ def _nacl():
         import nacl.signing as signing
     except ImportError as exc:  # pragma: no cover - exercised only without the dep
         raise RuntimeError(
-            "the .dna strand needs PyNaCl for encryption/signing — `pip install pynacl`"
+            "the .dna strand needs PyNaCl for encryption/signing — "
+            "install `helix-dna-core[crypto]` (or `pip install pynacl`)"
         ) from exc
     return bindings, pwhash, signing, exceptions
 

@@ -1,0 +1,52 @@
+"""CLI UX tests for `helix --version` and error guidance."""
+
+from __future__ import annotations
+
+import importlib.metadata
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+def test_helix_cli_version_flag(tmp_path: Path) -> None:
+    repo_root = Path(__file__).resolve().parents[3]
+    py_paths = os.pathsep.join(
+        [
+            str(repo_root / "packages" / "helix-core" / "src"),
+            str(repo_root / "packages" / "helix-cli" / "src"),
+            str(repo_root / "packages" / "helix-mcp" / "src"),
+        ]
+    )
+    env = {
+        **os.environ,
+        "HELIX_EMBEDDINGS_PROVIDER": "hashing",
+        "HELIX_HOME": str(tmp_path),
+        "PYTHONPATH": py_paths,
+    }
+    try:
+        expected_ver = importlib.metadata.version("helix-dna-cli")
+    except importlib.metadata.PackageNotFoundError:
+        from helix_cli import __version__ as expected_ver
+
+    for flag in ("--version", "-V"):
+        res = subprocess.run(
+            [sys.executable, "-m", "helix_cli.main", flag],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=env,
+        )
+        assert res.returncode == 0, res.stderr
+        assert expected_ver in res.stdout
+
+
+def test_crypto_missing_pynacl_error_names_extra(monkeypatch) -> None:
+    import pytest
+    from helix_core.strand import crypto
+
+    for mod in ("nacl", "nacl.bindings", "nacl.pwhash", "nacl.signing", "nacl.exceptions"):
+        monkeypatch.setitem(sys.modules, mod, None)
+    with pytest.raises(RuntimeError, match=r"helix-dna-core\[crypto\]"):
+        crypto._nacl()

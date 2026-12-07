@@ -33,6 +33,34 @@ app = typer.Typer(
 console = Console(legacy_windows=False)
 
 
+def _version_callback(value: bool) -> None:
+    if not value:
+        return
+    import importlib.metadata
+
+    try:
+        ver = importlib.metadata.version("helix-dna-cli")
+    except importlib.metadata.PackageNotFoundError:
+        from helix_cli import __version__ as ver
+
+    console.print(f"helix-dna-cli {ver}")
+    raise typer.Exit()
+
+
+@app.callback()
+def main_callback(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        "-V",
+        callback=_version_callback,
+        is_eager=True,
+        help="Show helix-dna-cli version and exit.",
+    ),
+) -> None:
+    """Helix CLI."""
+
+
 def _engine() -> Engine:
     return Engine()
 
@@ -281,7 +309,7 @@ def connect(
     try:
         from helix_mcp.connect import connect as do_connect
     except ImportError:
-        console.print("[red]helix-mcp is not installed[/] (pip install helix-mcp)")
+        console.print("[red]helix-mcp is not installed[/] (pip install helix-dna-mcp)")
         raise typer.Exit(1)
     try:
         res = do_connect(agent, dry_run=print_only, path_override=path, key_override=key)
