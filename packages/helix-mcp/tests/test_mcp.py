@@ -6,7 +6,11 @@ Offline; uses the dependency-free engine. The server test exercises the real `mc
 from __future__ import annotations
 
 import asyncio
+import importlib.metadata
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -186,3 +190,60 @@ def test_connect_custom_path_and_key_override(tmp_path):
     data = json.loads(custom.read_text(encoding="utf-8"))
     assert "helix" in data["servers"]
     assert res["path"] == str(custom)
+
+
+def test_cli_help_and_version_exit_cleanly(tmp_path):
+    repo_root = Path(__file__).resolve().parents[3]
+    py_paths = os.pathsep.join(
+        [
+            str(repo_root / "packages" / "helix-core" / "src"),
+            str(repo_root / "packages" / "helix-mcp" / "src"),
+        ]
+    )
+    env = {
+        **os.environ,
+        "HELIX_EMBEDDINGS_PROVIDER": "hashing",
+        "HELIX_HOME": str(tmp_path),
+        "PYTHONPATH": py_paths,
+    }
+    try:
+        expected_ver = importlib.metadata.version("helix-dna-mcp")
+    except importlib.metadata.PackageNotFoundError:
+        from helix_mcp import __version__ as expected_ver
+
+    for flag in ("--help", "-h"):
+        res = subprocess.run(
+            [sys.executable, "-m", "helix_mcp.server", flag],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=env,
+        )
+        assert res.returncode == 0
+        out = res.stdout.lower()
+        assert "usage" in out and "--stdio" in out and "--http" in out
+
+    ver_res = subprocess.run(
+        [sys.executable, "-m", "helix_mcp.server", "--version"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        env=env,
+    )
+    assert ver_res.returncode == 0
+    assert expected_ver in ver_res.stdout
+
+
+def test_cli_help_does_not_start_server(monkeypatch, capsys):
+    import helix_mcp.server as srv
+
+    monkeypatch.setattr(
+        srv, "build_server", lambda *a, **kw: pytest.fail("build_server should not run")
+    )
+    for argv in (["helix-mcp", "--help"], ["helix-mcp", "-h"], ["helix-mcp", "--version"]):
+        monkeypatch.setattr(sys, "argv", argv)
+        srv.main()
+        captured = capsys.readouterr()
+        assert captured.out.strip()

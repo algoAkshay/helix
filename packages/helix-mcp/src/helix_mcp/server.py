@@ -136,9 +136,29 @@ def build_server(toolset: HelixToolset | None = None):
 
 def main() -> None:
     """Entry point: `helix-mcp serve [--stdio|--http]` (stdio is the default transport)."""
+    import importlib.metadata
     import sys
 
     args = set(sys.argv[1:])
+    if "--help" in args or "-h" in args:
+        print(
+            "usage: helix-mcp [serve] [--stdio | --http] [--help] [--version]\n"
+            "\n"
+            "Helix MCP server (stdio is the default transport).\n"
+            "  --stdio      Run MCP over stdin/stdout (default)\n"
+            "  --http       Run MCP over streamable HTTP\n"
+            "  -h, --help   Show this help message and exit\n"
+            "  --version    Show helix-dna-mcp version and exit"
+        )
+        return
+    if "--version" in args:
+        try:
+            ver = importlib.metadata.version("helix-dna-mcp")
+        except importlib.metadata.PackageNotFoundError:
+            from helix_mcp import __version__ as ver
+
+        print(f"helix-dna-mcp {ver}")
+        return
     transport = "streamable-http" if "--http" in args else "stdio"
     build_server().run(transport=transport)
 

@@ -28,6 +28,7 @@ _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 _FORBIDDEN_QUERY_KEYS = {"token", "auth", "bearer", "access_token", "secret"}
 _REQUIRED_DNA_MEMBERS = {"manifest.json", "manifest.sig", "strand.db.enc"}
 DEFAULT_MAX_BYTES = 64 * 1024 * 1024  # 64 MiB
+_MAX_MANIFEST_BYTES = 1024 * 1024  # 1 MiB
 _CHUNK_BYTES = 64 * 1024
 _DRAIN_CAP_BYTES = 64 * 1024
 
@@ -49,17 +50,29 @@ def _atomic_replace(src: Path, dst: Path) -> None:
             time.sleep(0.005 * (attempt + 1))
 
 
-def _validate_dna_archive(path: Path) -> None:
+def _validate_dna_archive(path: Path, *, max_uncompressed: int = DEFAULT_MAX_BYTES * 2) -> None:
     """Validate `.dna` archive container + manifest JSON before atomic swap."""
     with zipfile.ZipFile(path, "r") as zf:
-        names = zf.namelist()
+        infos = zf.infolist()
+        names = [info.filename for info in infos]
         if not _REQUIRED_DNA_MEMBERS.issubset(names):
             raise ValueError("missing required .dna members")
-        for member in names:
+        total_uncompressed = 0
+        for info in infos:
+            member = info.filename
             if member.startswith(("/", "\\")) or ".." in Path(member).parts:
                 raise ValueError("invalid archive member path")
-        manifest_raw = zf.read("manifest.json").decode("utf-8")
-        manifest = json.loads(manifest_raw)
+            total_uncompressed += max(0, info.file_size)
+        if total_uncompressed > max_uncompressed:
+            raise ValueError("uncompressed archive exceeds allowed limit")
+        manifest_info = zf.getinfo("manifest.json")
+        if manifest_info.file_size > _MAX_MANIFEST_BYTES:
+            raise ValueError("manifest.json exceeds size limit")
+        with zf.open(manifest_info, "r") as mf:
+            manifest_bytes = mf.read(_MAX_MANIFEST_BYTES + 1)
+        if len(manifest_bytes) > _MAX_MANIFEST_BYTES:
+            raise ValueError("manifest.json exceeds size limit")
+        manifest = json.loads(manifest_bytes.decode("utf-8"))
         if not isinstance(manifest, dict):
             raise ValueError("manifest.json must be a JSON object")
         if zf.getinfo("strand.db.enc").file_size <= 0:
@@ -149,7 +162,11 @@ def _make_handler(
 
         def do_PUT(self) -> None:
             parsed = urlparse(self.path)
-            raw_cl = self.headers.get("Content-Length")
+            cl_headers = self.headers.get_all("Content-Length") or []
+            if len(cl_headers) > 1:
+                self._json(400, {"error": "duplicate content-length"}, close_conn=True)
+                return
+            raw_cl = cl_headers[0] if cl_headers else None
             parsed_cl: int | None = None
             if raw_cl is not None:
                 try:
@@ -228,7 +245,10 @@ def _make_handler(
 
                 if validate_dna or head_magic.startswith(b"PK"):
                     try:
-                        _validate_dna_archive(tmp_path)
+                        _validate_dna_archive(
+                            tmp_path,
+                            max_uncompressed=max(max_bytes * 4, _MAX_MANIFEST_BYTES * 2),
+                        )
                     except (
                         ValueError,
                         UnicodeDecodeError,

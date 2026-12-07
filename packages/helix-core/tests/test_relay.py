@@ -311,3 +311,50 @@ def test_relay_concurrent_same_and_different_strands(tmp_path: Path) -> None:
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_relay_rejects_duplicate_content_length_headers(tmp_path: Path) -> None:
+    httpd, _, port = _start_relay(tmp_path, token="secret", validate_dna=False)
+    try:
+        for name, cl_hdrs in (
+            ("dup_conflict.dna", b"Content-Length: 4\r\nContent-Length: 100\r\n"),
+            ("dup_identical.dna", b"Content-Length: 4\r\nContent-Length: 4\r\n"),
+        ):
+            st, _, body = _raw_http_request(
+                "127.0.0.1",
+                port,
+                (
+                    f"PUT /{name} HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                    f"Authorization: Bearer secret\r\n"
+                ).encode("ascii")
+                + cl_hdrs
+                + b"Connection: close\r\n\r\n1234",
+            )
+            assert st == 400, f"{name} returned {st} {body!r}"
+            assert not (tmp_path / "relay-store" / name).exists()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_relay_rejects_oversized_manifest_zip_bomb(tmp_path: Path) -> None:
+    httpd, base, _ = _start_relay(tmp_path, token="secret", max_bytes=256 * 1024, validate_dna=True)
+    try:
+        huge_manifest = json.dumps({"version": 1, "pad": "A" * (2 * 1024 * 1024)}).encode("utf-8")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+            z.writestr("manifest.json", huge_manifest)
+            z.writestr("manifest.sig", b"sig")
+            z.writestr("strand.db.enc", b"enc")
+        payload = buf.getvalue()
+        assert len(payload) < 256 * 1024
+
+        client = HttpBackend(base, headers={"Authorization": "Bearer secret"})
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            client.put("bomb.dna", payload)
+        assert exc.value.code == 400
+        assert client.get("bomb.dna") is None
+        assert list((tmp_path / "relay-store").glob("*.tmp")) == []
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
