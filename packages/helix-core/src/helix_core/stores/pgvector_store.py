@@ -1,12 +1,19 @@
-"""PgVectorStore — EXPERIMENTAL Postgres + pgvector backend (ADR-010/018).
+"""PgVectorStore — EXPERIMENTAL / NOT AT PARITY Postgres + pgvector backend (ADR-010/018).
 
-For large, shared/team strands that outgrow a single SQLite file. Implements the same `Store`
-surface as `SqliteStore` using psycopg (v3) + the pgvector extension. Requires `psycopg` and
-`pgvector`, and a Postgres with `CREATE EXTENSION vector`.
+For large, shared/team strands that outgrow a single SQLite file. Implements the basic `Store`
+surface using psycopg (v3) + the pgvector extension, but is **NOT at feature parity with
+`SqliteStore`**:
 
-Status: **experimental — not exercised in CI** (no Postgres in the test env). The SQL mirrors
-`SqliteStore`; wire it to a real Postgres (set `HELIX_TEST_PG_DSN`) to run the integration test.
-The portable single-file `.dna` flow stays on SQLite; this backend targets server-side scale.
+Missing capabilities compared to `SqliteStore` (raise `NotImplementedError` pointing to SQLite):
+- `statuses` filtering on `vector_search` and `keyword_search` (active-only in pgvector)
+- Erasure & tombstones: `delete_memory`, `is_tombstoned`, `add_tombstone`, `tombstone_count`
+- Hash-chained audit log: `add_audit`, `audit_log`, `verify_audit`
+- Graph/status helpers: `edges_by_relation`, `set_status`, `get_memories`, `neighbor_ids`
+- Counters/metadata/backup: `incr_meta`, `history_count`, `backup_to`
+
+Status: **experimental — not exercised in CI** (no Postgres in the test env). Wire it to a real
+Postgres (`HELIX_TEST_PG_DSN`) to run the basic integration test. Use `SqliteStore` for full parity
+and portable `.dna` workflows.
 """
 
 from __future__ import annotations
@@ -179,7 +186,17 @@ class PgVectorStore:
         ).fetchone()
         return int(row["c"])
 
-    def vector_search(self, query_vec, k: int, scope=None) -> list[tuple[str, float]]:
+    def _unsupported(self, capability: str) -> NotImplementedError:
+        return NotImplementedError(
+            f"PgVectorStore does not support `{capability}` (EXPERIMENTAL — not at parity; "
+            "use SqliteStore for full store parity)."
+        )
+
+    def vector_search(
+        self, query_vec, k: int, scope=None, statuses: tuple[str, ...] = ACTIVE
+    ) -> list[tuple[str, float]]:
+        if tuple(statuses) != ACTIVE:
+            raise self._unsupported("statuses")
         q = (
             "SELECT v.id AS id, 1 - (v.embedding <=> %s) AS sim FROM vectors v "
             "JOIN memories m ON m.id=v.id WHERE m.status='active'"
@@ -192,7 +209,11 @@ class PgVectorStore:
         args += [query_vec, k]
         return [(r["id"], float(r["sim"])) for r in self.conn.execute(q, args).fetchall()]
 
-    def keyword_search(self, query: str, k: int, scope=None) -> list[tuple[str, float]]:
+    def keyword_search(
+        self, query: str, k: int, scope=None, statuses: tuple[str, ...] = ACTIVE
+    ) -> list[tuple[str, float]]:
+        if tuple(statuses) != ACTIVE:
+            raise self._unsupported("statuses")
         import re
 
         terms = re.findall(r"[A-Za-z0-9]+", query.lower())[:8]
@@ -303,9 +324,49 @@ class PgVectorStore:
 
     def backup_to(self, dest) -> None:  # pragma: no cover
         raise NotImplementedError(
-            "snapshotting a Postgres strand to a single .dna file isn't supported yet; "
-            "export from a SQLite strand, or use pg_dump for server-side backups."
+            "`backup_to` (.dna snapshot export) is not supported by experimental PgVectorStore; "
+            "use SqliteStore for `.dna` export or pg_dump for Postgres backups."
         )
+
+    # --- Unsupported SqliteStore parity methods (fail explicitly rather than TypeError/AttributeError) ---
+    def set_status(self, memory_id: str, status: Status) -> None:
+        raise self._unsupported("set_status")
+
+    def delete_memory(self, memory_id: str, *, tombstone: bool = True) -> bool:
+        raise self._unsupported("delete_memory")
+
+    def add_tombstone(self, fp: str) -> None:
+        raise self._unsupported("add_tombstone")
+
+    def is_tombstoned(self, fp: str) -> bool:
+        raise self._unsupported("is_tombstoned")
+
+    def tombstone_count(self) -> int:
+        raise self._unsupported("tombstone_count")
+
+    def get_memories(self, memory_ids, *, status: Status | None = None) -> dict[str, Memory]:
+        raise self._unsupported("get_memories")
+
+    def neighbor_ids(self, memory_id: str, depth: int = 1) -> list[str]:
+        raise self._unsupported("neighbor_ids")
+
+    def history_count(self) -> int:
+        raise self._unsupported("history_count")
+
+    def add_audit(self, actor: str, action: str, target: str, detail: dict | None = None) -> str:
+        raise self._unsupported("add_audit")
+
+    def audit_log(self, limit: int = 100) -> list[dict]:
+        raise self._unsupported("audit_log")
+
+    def verify_audit(self) -> bool:
+        raise self._unsupported("verify_audit")
+
+    def incr_meta(self, key: str, by: int = 1) -> int:
+        raise self._unsupported("incr_meta")
+
+    def edges_by_relation(self, relation: str) -> list[Edge]:
+        raise self._unsupported("edges_by_relation")
 
     def close(self) -> None:
         self.conn.close()
