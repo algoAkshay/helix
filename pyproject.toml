@@ -30,6 +30,13 @@ dependencies = [
   "helix-dna-mcp",
 ]
 
+[project.optional-dependencies]
+fast = ["helix-dna-core[fast]"]
+embeddings = ["helix-dna-core[embeddings]"]
+crypto = ["helix-dna-core[crypto]"]
+postgres = ["helix-dna-core[postgres]"]
+all = ["helix-dna-core[all]"]
+
 [project.urls]
 Homepage = "https://github.com/algoAkshay/helix"
 Repository = "https://github.com/algoAkshay/helix"
@@ -43,6 +50,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 bypass-selection = true
+
+[tool.hatch.build.targets.sdist]
+only-include = ["pyproject.toml", "README.md", "LICENSE"]
 
 [tool.uv.workspace]
 members = ["packages/*"]
@@ -58,7 +68,7 @@ dev = [
   "pytest>=8",
   "pytest-cov",
   "ruff==0.15.17",
-  "black==26.5.1",
+  "black==26.10.1",
   "mypy==2.1.0",
 ]
 

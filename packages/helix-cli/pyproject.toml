@@ -13,8 +13,14 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
 ]
-# The CLI is the main install target, so it pulls the full core (crypto + embeddings).
-dependencies = ["helix-dna-core[all]", "helix-dna-mcp", "typer>=0.12", "rich"]
+# The CLI pulls core + PyNaCl (.dna crypto) + MCP; fastembed, blake3, and numpy remain optional.
+dependencies = ["helix-dna-core", "helix-dna-mcp", "pynacl>=1.5", "typer>=0.12", "rich"]
+
+[project.optional-dependencies]
+fast = ["helix-dna-core[fast]"]
+embeddings = ["helix-dna-core[embeddings]"]
+crypto = ["helix-dna-core[crypto]"]
+all = ["helix-dna-core[all]"]
 
 [project.scripts]
 helix = "helix_cli.main:app"

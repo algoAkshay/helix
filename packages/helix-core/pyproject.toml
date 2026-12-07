@@ -27,6 +27,8 @@ embeddings = ["fastembed>=0.3"]
 crypto = ["pynacl>=1.5", "blake3>=0.4"]
 # Experimental Postgres+pgvector backend for large/shared strands (PgVectorStore).
 postgres = ["psycopg[binary]>=3.1", "pgvector>=0.2"]
+# Optional NumPy accelerator for vector similarity scoring (pure-stdlib fallback when absent).
+fast = ["numpy>=1.26"]
 all = ["fastembed>=0.3", "pynacl>=1.5", "blake3>=0.4"]
 
 [build-system]

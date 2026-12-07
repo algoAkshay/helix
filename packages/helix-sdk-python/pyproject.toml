@@ -13,7 +13,14 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
 ]
-dependencies = ["helix-dna-core[all]"]  # SDK exposes transfer (.dna) -> needs crypto + embeddings
+# SDK exposes .dna transfer (needs PyNaCl); fastembed, blake3, and numpy remain optional extras.
+dependencies = ["helix-dna-core", "pynacl>=1.5"]
+
+[project.optional-dependencies]
+fast = ["helix-dna-core[fast]"]
+embeddings = ["helix-dna-core[embeddings]"]
+crypto = ["helix-dna-core[crypto]"]
+all = ["helix-dna-core[all]"]
 
 [build-system]
 requires = ["hatchling"]
