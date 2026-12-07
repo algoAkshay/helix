@@ -40,3 +40,35 @@ def test_pgvector_store_roundtrip():
         assert hits and hits[0][0] == "t1"
     finally:
         s.close()
+
+
+def test_pgvector_unsupported_paths_raise_not_implemented_without_postgres():
+    """Verify experimental PgVectorStore raises NotImplementedError (not TypeError) for gaps."""
+    from helix_core.models import Status
+    from helix_core.stores.pgvector_store import PgVectorStore
+
+    pg = PgVectorStore.__new__(PgVectorStore)
+    expected_calls = [
+        ("statuses", lambda: pg.vector_search([0.1], 5, statuses=("active", "superseded"))),
+        ("statuses", lambda: pg.keyword_search("billing", 5, statuses=("active", "superseded"))),
+        ("delete_memory", lambda: pg.delete_memory("m1")),
+        ("is_tombstoned", lambda: pg.is_tombstoned("fp")),
+        ("add_tombstone", lambda: pg.add_tombstone("fp")),
+        ("tombstone_count", lambda: pg.tombstone_count()),
+        ("add_audit", lambda: pg.add_audit("user", "op", "target")),
+        ("audit_log", lambda: pg.audit_log()),
+        ("verify_audit", lambda: pg.verify_audit()),
+        ("edges_by_relation", lambda: pg.edges_by_relation("related_to")),
+        ("incr_meta", lambda: pg.incr_meta("clock")),
+        ("history_count", lambda: pg.history_count()),
+        ("set_status", lambda: pg.set_status("m1", Status.SUPERSEDED)),
+        ("get_memories", lambda: pg.get_memories(["m1"])),
+        ("neighbor_ids", lambda: pg.neighbor_ids("m1")),
+        ("backup_to", lambda: pg.backup_to("out.dna")),
+    ]
+    for capability, fn in expected_calls:
+        with pytest.raises(NotImplementedError) as exc_info:
+            fn()
+        msg = str(exc_info.value)
+        assert capability in msg
+        assert "SqliteStore" in msg or "SQLite" in msg
