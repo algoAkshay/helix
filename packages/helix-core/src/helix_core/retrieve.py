@@ -70,22 +70,57 @@ def recall(
     # Normally only ACTIVE facts surface; a temporal query (v3 plan §2.2) also admits SUPERSEDED
     # facts so "what did we use before?" can recover a prior belief.
     ok_status = {Status.ACTIVE, Status.SUPERSEDED} if include_superseded else {Status.ACTIVE}
-    base: dict[str, tuple] = {}
-    for mid, score in rrf.items():
-        mem = store.get_memory(mid)
-        if mem and mem.status in ok_status:
-            base[mid] = (mem, sim_map.get(mid, 0.0), score / max_rrf)
+    get_many = getattr(store, "get_memories", None)
+    if callable(get_many):
+        fetched_base = get_many(rrf.keys())
+        base: dict[str, tuple] = {}
+        for mid, score in rrf.items():
+            mem = fetched_base.get(mid)
+            if mem and mem.status in ok_status:
+                base[mid] = (mem, sim_map.get(mid, 0.0), score / max_rrf)
+    else:
+        base = {}
+        for mid, score in rrf.items():
+            mem = store.get_memory(mid)
+            if mem and mem.status in ok_status:
+                base[mid] = (mem, sim_map.get(mid, 0.0), score / max_rrf)
 
     # graph expansion (PPR-lite): neighbors of the strongest seeds gain proximity, and
     # neighbor memories that didn't match textually are pulled in as new candidates.
     graph_score: dict[str, float] = {}
     if expand and base:
         seeds = sorted(base.items(), key=lambda kv: kv[1][2], reverse=True)[:5]
-        for sid, (_smem, _sim, srrf) in seeds:
-            for nb in store.neighbors(sid, depth=expand_depth):
-                graph_score[nb.id] = graph_score.get(nb.id, 0.0) + srrf
-                if nb.id not in base and _in_scope(nb, scope):
-                    base[nb.id] = (nb, 0.0, 0.0)
+        get_nb_ids = getattr(store, "neighbor_ids", None)
+        if callable(get_nb_ids) and callable(get_many):
+            seed_nbs = [
+                (srrf, get_nb_ids(sid, depth=expand_depth)) for sid, (_m, _s, srrf) in seeds
+            ]
+            missing: list[str] = []
+            seen_missing: set[str] = set()
+            for _srrf, nb_ids in seed_nbs:
+                for nid in nb_ids:
+                    if nid not in base and nid not in seen_missing:
+                        seen_missing.add(nid)
+                        missing.append(nid)
+            nb_mems = get_many(missing, status=Status.ACTIVE) if missing else {}
+            for srrf, nb_ids in seed_nbs:
+                for nid in nb_ids:
+                    if nid in base:
+                        # Existing base nodes from RRF are already active (or superseded in temporal mode).
+                        if base[nid][0].status == Status.ACTIVE:
+                            graph_score[nid] = graph_score.get(nid, 0.0) + srrf
+                    else:
+                        nb = nb_mems.get(nid)
+                        if nb is not None:
+                            graph_score[nid] = graph_score.get(nid, 0.0) + srrf
+                            if _in_scope(nb, scope):
+                                base[nid] = (nb, 0.0, 0.0)
+        else:
+            for sid, (_smem, _sim, srrf) in seeds:
+                for nb in store.neighbors(sid, depth=expand_depth):
+                    graph_score[nb.id] = graph_score.get(nb.id, 0.0) + srrf
+                    if nb.id not in base and _in_scope(nb, scope):
+                        base[nb.id] = (nb, 0.0, 0.0)
     max_graph = max(graph_score.values()) if graph_score else 1.0
 
     scored: list[Hit] = []

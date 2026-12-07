@@ -100,10 +100,19 @@ class Engine:
                 cand.content = redact(cand.content, pii=self.config.redact_pii)
                 emb = self.embedder.embed([cand.content])[0]
                 prov = Provenance(agent=source, extractor=self.extractor.name, origin=origin)
-                res = consolidate(self.store, cand, emb, prov, router=self.router)
+                prefetched: list[tuple[str, float]] | None = [] if self.config.auto_link else None
+                res = consolidate(
+                    self.store,
+                    cand,
+                    emb,
+                    prov,
+                    router=self.router,
+                    search_k=4 if self.config.auto_link else 1,
+                    out_hits=prefetched,
+                )
                 self._link_to_scope(res.memory_id, scope)
                 if self.config.auto_link and res.op == "ADD":
-                    self._auto_link(res.memory_id, emb, scope)
+                    self._auto_link(res.memory_id, emb, scope, hits=prefetched)
                 results.append(res)
         return results
 
@@ -115,13 +124,19 @@ class Engine:
         *,
         max_links: int = 3,
         floor: float = 0.5,
+        hits: list[tuple[str, float]] | None = None,
     ) -> None:
         """A-MEM (v2 §1.6): link a new memory to its nearest neighbors with a `related_to` edge.
 
         Upgrades graph expansion from purely structural to semantically justified, while capping
         out-degree and requiring a similarity floor so the graph doesn't explode.
         """
-        for nid, sim in self.store.vector_search(embedding, max_links + 1, scope=scope):
+        candidates = (
+            hits
+            if hits is not None
+            else self.store.vector_search(embedding, max_links + 1, scope=scope)
+        )
+        for nid, sim in candidates:
             if nid == mem_id or sim < floor:
                 continue
             nb = self.store.get_memory(nid)
@@ -197,10 +212,21 @@ class Engine:
                     cand.content = redact(cand.content, pii=self.config.redact_pii)
                     emb = self.embedder.embed([cand.content])[0]
                     prov = Provenance(agent=source, extractor=self.extractor.name, origin=origin)
-                    res = consolidate(self.store, cand, emb, prov, router=self.router)
+                    prefetched: list[tuple[str, float]] | None = (
+                        [] if self.config.auto_link else None
+                    )
+                    res = consolidate(
+                        self.store,
+                        cand,
+                        emb,
+                        prov,
+                        router=self.router,
+                        search_k=4 if self.config.auto_link else 1,
+                        out_hits=prefetched,
+                    )
                     self._link_to_scope(res.memory_id, cand.scope)
                     if self.config.auto_link and res.op == "ADD":
-                        self._auto_link(res.memory_id, emb, cand.scope)
+                        self._auto_link(res.memory_id, emb, cand.scope, hits=prefetched)
                     results.append(res)
         return results
 

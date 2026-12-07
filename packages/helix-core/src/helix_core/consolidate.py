@@ -72,9 +72,13 @@ def consolidate(
     provenance: Provenance,
     *,
     router=None,  # optional LLMRouter for gray-band adjudication
+    search_k: int = 1,
+    out_hits: list[tuple[str, float]] | None = None,
 ) -> ConsolidationResult:
     now = utcnow()
-    hits = store.vector_search(embedding, k=5, scope=candidate.scope)
+    hits = store.vector_search(embedding, k=max(1, search_k), scope=candidate.scope)
+    if out_hits is not None:
+        out_hits.extend(hits)
     best_id, best_sim = hits[0] if hits else (None, 0.0)
     best = store.get_memory(best_id) if best_id else None
     same_type = best is not None and best.type == candidate.type
