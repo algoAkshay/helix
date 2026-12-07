@@ -22,7 +22,7 @@ One memory. Every agent. Owned by you.
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![local-first](https://img.shields.io/badge/local--first-yes-brightgreen)
 ![cost](https://img.shields.io/badge/default%20cost-%240%2Fmo-brightgreen)
-![tests](https://img.shields.io/badge/tests-372%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-380%20passing-brightgreen)
 ![version](https://img.shields.io/badge/version-0.1.1--alpha-blue)
 
 </div>
@@ -106,29 +106,36 @@ Every node is timestamped, sourced, confidence-scored, and editable.
 
 ## Quick start
 
-These commands work today from a local checkout or locally built wheels (not yet published to PyPI; once published it'll be `pip install helix-dna` or `pipx install helix-dna`):
+These commands work today from a local clone or unpacked ZIP archive (Python 3.11 or 3.12). **Helix is not yet published on PyPI** — see [Install Guide](docs/INSTALL.md) and [Privacy & Network Inventory](docs/PRIVACY.md) for OS-specific setup and troubleshooting.
 
-```bash
-# Minimal local install from source (zero third-party runtime deps in helix-dna-core;
+```powershell
+# Verified from-source install (zero third-party runtime deps in helix-dna-core;
 # no fastembed, torch, numpy, or Postgres required):
-pip install -e packages/helix-core -e packages/helix-mcp -e packages/helix-cli
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1        # macOS/Linux: source .venv/bin/activate
+pip install ./packages/helix-core ./packages/helix-mcp ./packages/helix-cli ./packages/helix-sdk-python
 
 # Optional fast NumPy cosine screening (recommended for >1k memories or Python 3.11):
-pip install "packages/helix-core[fast]"
+pip install "./packages/helix-core[fast]"
 
 # Optional local semantic embeddings (downloads fastembed + ONNX model on first use):
-pip install "packages/helix-core[embeddings]"
+pip install "./packages/helix-core[embeddings]"
 
+# Planned after the first PyPI release (not live yet):
+# pip install helix-dna
+```
+
+```bash
 helix init                    # create your local strand
-helix add "We chose Postgres over Mongo for billing — needs ACID." --scope project:billing
+helix add "We use Postgres for billing." --scope project:billing
 helix add "All API errors use RFC-7807." --scope project:billing
-helix search "which database for billing and why" --scope project:billing   # ranks the decision
+helix search "which database for billing" --scope project:billing
 
 helix connect cursor          # wire Helix into an agent over MCP (also: claude-code, vscode, …)
 helix dashboard               # browse / edit / curate in your browser (localhost)
 
 # take it anywhere — signed + encrypted + chunked .dna
-helix export my-brain.dna     #  verify offline with: helix verify my-brain.dna
+helix export my-brain.dna     # verify offline with: helix verify my-brain.dna
 helix import my-brain.dna --as work          # on another machine
 helix merge teammate.dna                      # combine memories (conflict-aware dedup)
 helix push  ~/Dropbox/team    # encrypted team sync (push/pull a shared .dna)
@@ -181,6 +188,10 @@ dumps memory as human-readable Markdown; `relay` runs a thin sync server.)
 | [Privacy & Compliance](docs/PRIVACY_COMPLIANCE.md) | Redaction, GDPR erasure cascade, never-fine-tune |
 | [Evaluation & Benchmarks](docs/EVALUATION.md) | LongMemEval, the coding-memory benchmark gap, harness |
 | [Governance & RFCs](docs/GOVERNANCE.md) | Roles, RFC process, versioning, commercial layer |
+| [Install Guide](docs/INSTALL.md) | Verified install commands, OS data paths, uninstall, troubleshooting |
+| [Privacy & Network Inventory](docs/PRIVACY.md) | Complete network inventory (`file:line`), offline guarantees, deletion |
+| [Release Facts](docs/RELEASE_FACTS.md) | Verified CLI/agent facts and captured demo outputs |
+| [Releasing Checklist](RELEASING.md) | Manual TestPyPI, PyPI Trusted Publishing, and npm steps |
 | [Decisions (ADR)](DECISIONS.md) | Every meaningful choice + why, and what changed (30 ADRs) |
 | [Glossary](docs/GLOSSARY.md) | Shared vocabulary |
 | [CLAUDE.md](CLAUDE.md) | Guidance for AI agents working *in this repo* |
@@ -194,7 +205,7 @@ dumps memory as human-readable Markdown; `relay` runs a thin sync server.)
 
 ## Project status
 
-**Alpha — working.** The core product is built and tested (372 Python tests passed, 3 skipped with `[fast]` `numpy`; 371 passed, 4 skipped pure-stdlib; plus 5 mocked-`fetch` TypeScript SDK tests; ruff + black + mypy clean). Shipped so far:
+**Alpha — working.** The core product is built and tested (380 Python tests passed, 3 skipped with `[fast]` `numpy`; 379 passed, 4 skipped pure-stdlib; plus 5 mocked-`fetch` TypeScript SDK tests; ruff + black + mypy clean). Shipped so far:
 
 - **Local memory** ($0/offline): redact → gate → extract → embed → consolidate → store, with
   hybrid (dense + keyword + graph) retrieval, decay/reinforcement, and bi-temporal facts.
@@ -231,8 +242,7 @@ surfaced by `helix outcome / compounding / timeline / distill` (ADR-039). A **SW
 evolution benchmark** (`helix eval-evolution`) then proves it end-to-end across a 3-session project
 — freshness / skill-reuse / temporal-accuracy all at 1.0 — enforced as a CI regression gate.
 
-Still phased (see the [Roadmap](ROADMAP.md)): BLAKE3 + S3 sync backend, PyPI packaging, and the
-portable-memory open standard.
+Optional BLAKE3 (`helix-dna-core[crypto]`) and `S3Backend` (mocked-tested in `test_sync.py`) are implemented; still pending (see the [Roadmap](ROADMAP.md)): PyPI/npm publishing, live S3/R2 & live Postgres testing, and finalizing the portable-memory open standard.
 
 ## Performance
 

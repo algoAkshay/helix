@@ -26,7 +26,7 @@ The decision log (ADRs), roadmap, changelog, and source live in the
 
 !!! note "Status & deployment model"
     Alpha (`v0.1.1`). Core engine, CLI (`helix`), MCP server (`helix-mcp`), and `.dna` codec run
-    locally on your machine over SQLite (`372 passed, 3 skipped` with `[fast]` `numpy`; `371 passed, 4 skipped`
+    locally on your machine over SQLite (`380 passed, 3 skipped` with `[fast]` `numpy`; `379 passed, 4 skipped`
     pure-stdlib; `5` mocked-`fetch` TypeScript SDK tests). Python packages are validated locally as
     wheels/sdists and configured for PyPI Trusted Publishing (not yet published to PyPI);
     optional Postgres (`PgVectorStore`) is experimental and S3 sync is mocked-tested only.

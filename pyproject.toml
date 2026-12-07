@@ -9,7 +9,7 @@ description = "Take your AI's memory anywhere — a local-first, portable, git-l
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
-authors = [{ name = "The Helix Authors" }]
+authors = [{ name = "algoAkshay" }]
 keywords = ["ai", "memory", "mcp", "agents", "llm", "local-first", "portable", "knowledge-graph"]
 classifiers = [
   "Development Status :: 3 - Alpha",

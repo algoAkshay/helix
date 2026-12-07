@@ -22,6 +22,10 @@ markdown_extensions:
 
 nav:
   - Home: index.md
+  - Getting started:
+      - Install Guide: INSTALL.md
+      - Privacy & Network Inventory: PRIVACY.md
+      - Release Facts: RELEASE_FACTS.md
   - Product & strategy:
       - PRD: PRD.md
       - Competitive Analysis: COMPETITIVE_ANALYSIS.md

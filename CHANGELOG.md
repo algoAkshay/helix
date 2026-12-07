@@ -7,7 +7,7 @@ this project aims for [Semantic Versioning](https://semver.org).
 
 From a July-2026 frontier sweep (agent-memory survey + preprints, long-horizon coding benchmarks,
 context-engineering/compaction, on-device embeddings) → [`docs/V3_PLAN.md`](docs/V3_PLAN.md),
-ADR-038. Additive, $0/offline, 372 Python tests passed (3 skipped with `numpy`; 371 passed, 4 skipped pure-stdlib) + 5 mocked-`fetch` TypeScript SDK tests; ruff + black + mypy clean.
+ADR-038. Additive, $0/offline, 380 Python tests passed (3 skipped with `numpy`; 379 passed, 4 skipped pure-stdlib) + 5 mocked-`fetch` TypeScript SDK tests; ruff + black + mypy clean.
 
 ### Added — compounding memory
 - **Outcome-driven credit assignment for every fact** (`Engine.record_outcome` / SDK

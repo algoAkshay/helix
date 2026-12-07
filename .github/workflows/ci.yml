@@ -62,17 +62,42 @@ jobs:
 
   windows-tests:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
 
       - name: Install test + runtime deps
         run: pip install pytest pytest-cov pynacl "mcp>=1.0,<2" typer rich
 
-      - name: Pytest (Windows 3.12)
+      - name: Pytest (Windows ${{ matrix.python }})
+        env:
+          HELIX_EMBEDDINGS_PROVIDER: hashing
+        run: pytest -p no:cacheprovider
+
+  macos-tests:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install test + runtime deps
+        run: pip install pytest pytest-cov pynacl "mcp>=1.0,<2" typer rich
+
+      - name: Pytest (macOS ${{ matrix.python }})
         env:
           HELIX_EMBEDDINGS_PROVIDER: hashing
         run: pytest -p no:cacheprovider
