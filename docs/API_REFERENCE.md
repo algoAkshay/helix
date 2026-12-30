@@ -57,7 +57,7 @@ Helix exposes a **deliberately small** tool set. Anthropic's guidance is explici
 | `memory.context` | Assemble a token-budgeted context pack for a task | No | `response_format`, `max_tokens` |
 | `memory.write` (alias `memory.add`) | Persist a memory (dedup/supersede, idempotent) | Yes | `idempotency_key` |
 | `memory.get` | Fetch one memory by human-readable ID | No | `response_format` |
-| `memory.forget` | Delete / tombstone a memory | Yes | `idempotency_key` |
+| `memory_forget` | Soft-delete by exact ID | Yes | `id_or_query` |
 | `memory.relate` *(optional)* | Create a typed edge between memories | Yes | `idempotency_key` |
 
 **Cross-cutting conventions**
@@ -220,29 +220,12 @@ Persists a memory. **Idempotent** (via `idempotency_key`) and **dedup/supersede-
 
 A miss returns a **successful result with `isError: true`** and a message, not a JSON-RPC error.
 
-### 2.5 `memory.forget`
+### 2.5 `memory_forget`
 
-**Input**
-
-```json
-{
-  "type": "object",
-  "required": ["id"],
-  "properties": {
-    "id":              { "type": "string" },
-    "mode":            { "type": "string", "enum": ["tombstone", "hard"], "default": "tombstone" },
-    "idempotency_key": { "type": "string" }
-  }
-}
-```
-
-**Output**
-
-```json
-{ "type": "object", "properties": {
-    "id":     { "type": "string" },
-    "status": { "type": "string", "enum": ["forgotten", "noop"] } } }
-```
+Use `memory_search` first, then pass the exact result ID as `id_or_query` (legacy argument name).
+A successful soft deletion returns `{"ok":true,"forgot":["<id>"]}`. Unknown or inactive IDs return
+`ok: false`, an empty list and guidance. Neither the HTTP endpoint nor the Python or TypeScript
+SDK resolves free text during deletion. Permanent erase also requires an exact ID.
 
 ### 2.6 `memory.relate` *(optional)*
 
@@ -294,9 +277,9 @@ The daemon mirrors the MCP surface over plain HTTP for the CLI, SDKs, and non-MC
 |---------------|---------|-------|
 | `POST /remember` | `memory.write` | Body = write input; honors `Idempotency-Key` header |
 | `GET  /recall?q=&limit=&max_tokens=&format=` | `memory.search` | |
-| `POST /context` | `memory.context` | |
+| `GET /api/context` | `memory_context` | Optional `scope`, `q` (alias `query`), `budget_tokens` (1–32768, default 1500). Returns `{ "context": string }`. |
 | `GET  /memory/{id}?format=` | `memory.get` | |
-| `POST /forget` | `memory.forget` | |
+| `POST /api/forget` | `memory_forget` | Send `{ "id": "…" }`. Returns `{ "forgot": [] }` on a miss. |
 | `GET  /graph?scope=&cursor=` | `helix://graph` | |
 | `GET  /healthz` | — | Liveness/readiness; no auth |
 | `GET  /metrics` | — | Local Prometheus-style metrics (see [Observability](OBSERVABILITY.md)) |
@@ -354,6 +337,8 @@ await mem.remember("Auth client retries 3x with jitter", { scope: "project:auth"
 const hits = await mem.recall("retry policy", { scope: "project:auth", k: 5 });
 const ctx = await mem.context({ scope: "project:auth", query: "retry" });
 ```
+
+The TypeScript SDK accepts `context({ scope, query, budgetTokens })`. An omitted scope searches all scopes. A project includes global defaults even without a query. Explicit `global` restricts results to global memories. The budget estimates content tokens at four characters each, excluding labels. A tiny budget can return an empty string. Invalid budgets and duplicate parameters return HTTP 400.
 
 Exported methods: `remember`, `recall`, `context`, `list`, `get_`, `edit`, `forget`, `relate`, `stats`.
 Tested via 5 mocked-`fetch` Vitest unit tests; live daemon browser/Node runtime integration is not yet automated.

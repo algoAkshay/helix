@@ -77,7 +77,13 @@ class HelixToolset:
     # memory.forget -------------------------------------------------------
     def forget(self, id_or_query: str) -> dict:
         removed = self.engine.forget(id_or_query)
-        return {"ok": bool(removed), "forgot": removed}
+        if not removed:
+            return {
+                "ok": False,
+                "forgot": [],
+                "error": "Use memory_search first and pass an exact active ID.",
+            }
+        return {"ok": True, "forgot": removed}
 
     # memory.relate -------------------------------------------------------
     def relate(self, from_id: str, to_id: str, relation: str = "related_to") -> dict:

@@ -71,7 +71,9 @@ def build_server(toolset: HelixToolset | None = None):
     def memory_get(id: str) -> str:
         return json.dumps(ts.get(id))
 
-    @mcp.tool(description="Forget a memory by id or top query match (soft delete).")
+    @mcp.tool(
+        description="Soft-delete only by exact ID. Use memory_search first, then pass the ID as id_or_query."
+    )
     def memory_forget(id_or_query: str) -> str:
         return json.dumps(ts.forget(id_or_query))
 

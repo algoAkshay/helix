@@ -98,3 +98,22 @@ def test_verify_exits_nonzero_on_tampered_strand(tmp_path: Path) -> None:
     res = run("verify", str(bad))
     assert "INVALID" in res.stdout
     assert res.returncode == 1
+
+
+def test_deletion_needs_exact_id(tmp_path, monkeypatch):
+    from typer.testing import CliRunner
+    from helix_cli.main import app
+    from helix_core.engine import Engine
+
+    monkeypatch.setenv("HELIX_HOME", str(tmp_path))
+    runner = CliRunner()
+    text = "We use Redis for job queues."
+    assert runner.invoke(app, ["add", text]).exit_code == 0
+    for cmd in ("forget", "erase"):
+        result = runner.invoke(app, [cmd, text])
+        assert result.exit_code == 0 and "helix search" in result.output
+    eng = Engine()
+    try:
+        assert eng.list_memories()[0].content == text
+    finally:
+        eng.close()

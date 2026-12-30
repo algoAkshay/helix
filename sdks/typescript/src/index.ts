@@ -100,9 +100,9 @@ export class Helix {
     return this.post("/api/edit", { id, ...fields });
   }
 
-  /** Soft-delete a memory by id or top query match. */
-  async forget(idOrQuery: string): Promise<string[]> {
-    const r = await this.post<{ forgot: string[] }>("/api/forget", { id: idOrQuery });
+  /** Soft-delete by exact ID. Use recall() first to find it. */
+  async forget(id: string): Promise<string[]> {
+    const r = await this.post<{ forgot: string[] }>("/api/forget", { id });
     return r.forgot;
   }
 

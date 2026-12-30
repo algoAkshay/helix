@@ -433,14 +433,11 @@ class Engine:
         return pack_context(hits, budget_tokens)
 
     def forget(self, id_or_query: str) -> list[str]:
-        """Soft-delete by id, or the top match for a query (recoverable via history)."""
-        mem = self.store.get_memory(id_or_query)
-        if mem is None:
-            hits = self.recall(id_or_query, k=1)
-            if not hits:
-                return []
-            mem = hits[0].memory
+        """Soft-delete an exact active ID. Search first to resolve text to an ID."""
         with self.store.tx():
+            mem = self.store.get_memory(id_or_query)
+            if mem is None or mem.status != Status.ACTIVE:
+                return []
             mem.status = Status.FORGOTTEN
             mem.updated_at = utcnow()
             self.store.upsert_memory(mem)
@@ -513,7 +510,7 @@ class Engine:
         return mem
 
     def erase(self, id_or_query: str) -> dict:
-        """Irreversibly erase a fact and cascade (GDPR Art. 17 / v2 plan §4.1).
+        """Irreversibly erase by exact ID and cascade (GDPR Art. 17 / v2 plan §4.1).
 
         Unlike `forget` (soft, recoverable), this hard-deletes the memory, its embedding, its
         FTS row, and its edges; records a tombstone so a later merge can't resurrect it; and
@@ -522,10 +519,7 @@ class Engine:
         """
         mem = self.store.get_memory(id_or_query)
         if mem is None:
-            hits = self.recall(id_or_query, k=1)
-            if not hits:
-                return {"erased": 0}
-            mem = hits[0].memory
+            return {"erased": 0}
         dependents = [
             e.from_id for e in self.store.edges_by_relation("derived_from") if e.to_id == mem.id
         ]

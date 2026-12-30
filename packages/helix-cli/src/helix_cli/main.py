@@ -235,10 +235,14 @@ def context(
 
 @app.command()
 def forget(target: str) -> None:
-    """Soft-delete a memory by id or top query match (recoverable via history)."""
+    """Soft-delete by exact ID. Run helix search --json first."""
     eng = _engine()
     removed = eng.forget(target)
-    console.print(f"[magenta]forgot[/] {removed}" if removed else "[dim]nothing matched[/]")
+    console.print(
+        f"[magenta]forgot[/] {removed}"
+        if removed
+        else "[dim]No matching ID. Run helix search --json first.[/]"
+    )
     eng.close()
 
 
@@ -620,7 +624,7 @@ def review(as_json: bool = typer.Option(False, "--json")) -> None:
 
 @app.command()
 def erase(target: str) -> None:
-    """Irreversibly erase a fact + cascade (GDPR). Unlike `forget`, this cannot be undone."""
+    """Irreversibly erase by exact ID and cascade. Run helix search --json first."""
     eng = _engine()
     res = eng.erase(target)
     if res["erased"]:
@@ -628,7 +632,7 @@ def erase(target: str) -> None:
             f"[magenta]erased[/] {res['id']} (tombstoned; {res['dependents_flagged']} derived flagged)"
         )
     else:
-        console.print("[dim]nothing matched[/]")
+        console.print("[dim]No matching ID. Run helix search --json first.[/]")
     eng.close()
 
 

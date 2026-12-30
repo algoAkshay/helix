@@ -11,3 +11,5 @@ helix doctor          # diagnose setup & connections
 ```
 
 Thin front-end over [`helix-core`](../helix-core); no business logic here. Alpha (`0.1.1`) — local CLI commands, daemon/dashboard server, and optional `helix relay` HTTP sync server are implemented and tested.
+
+Run `helix search "billing" --json` first. Use the exact result ID with `helix forget ID` (soft deletion) or `helix erase ID` (permanent). Queries and unknown IDs do nothing.

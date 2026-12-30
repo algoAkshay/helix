@@ -25,7 +25,7 @@ validates `Origin` (DNS-rebinding defense); see [Security Model](SECURITY_MODEL.
 | `memory.context` | One-call "give me what matters here" | `scope?`, `budget_tokens?` | packed context block under budget |
 | `memory.write` | Learn from a routed slice | `content`, `type?`, `scope?`, `source` | created/updated ids |
 | `memory.note` | Low-friction "remember this" | `text`, `scope?` | ack + id |
-| `memory.forget` | Soft-delete a fact | `id` \| `query` | removed ids |
+| `memory_forget` | Call `memory_search` first, then soft-delete by exact ID | `id_or_query` (ID only) | `forgot` IDs, `ok: false` on miss |
 | `memory.list` | Inspect stored memories | `scope?`, `type?`, `limit?` | memories |
 | `memory.relate` | Link two memories | `from_id`, `to_id`, `relation` | edge id |
 | `memory.about` | Copilot: what's known about a subject | `subject`, `k?` | sourced facts + related |
