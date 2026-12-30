@@ -421,7 +421,8 @@ class Engine:
             now = utcnow()
             mems = [
                 m
-                for m in self.store.all_memories(scope=scope, limit=200)
+                for visible_scope in ([scope, "global"] if scope and scope != "global" else [scope])
+                for m in self.store.all_memories(scope=visible_scope, limit=200)
                 if not m.attributes.get("_hub")
             ]
             hits = sorted(

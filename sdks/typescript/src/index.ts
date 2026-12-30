@@ -77,8 +77,10 @@ export class Helix {
   }
 
   /** A packed context block of what matters for this scope/query. */
-  async context(opts: { scope?: string; query?: string } = {}): Promise<string> {
-    const r = await this.get<{ context: string }>("/api/context" + this.qs({ scope: opts.scope, q: opts.query }));
+  async context(opts: { scope?: string; query?: string; budgetTokens?: number } = {}): Promise<string> {
+    const r = await this.get<{ context: string }>("/api/context" + this.qs({
+      scope: opts.scope, q: opts.query, budget_tokens: opts.budgetTokens,
+    }));
     return r.context;
   }
 

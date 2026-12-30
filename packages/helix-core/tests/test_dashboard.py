@@ -136,3 +136,28 @@ def test_asof_endpoint_bitemporal_snapshot(server):
 def test_dashboard_html_has_timetravel_and_live():
     for marker in ("asofr", "async function asof", "setInterval", "document.hidden"):
         assert marker in DASHBOARD_HTML
+
+
+def test_context_scope_and_budget(server):
+    _req(server, "POST", "/api/remember", body={"content": "Deploys freeze on Fridays."})
+    _req(
+        server,
+        "POST",
+        "/api/remember",
+        body={"content": "Mobile uses Kotlin.", "scope": "project:mobile"},
+    )
+
+    def context(suffix):
+        status, _, body = _req(server, "GET", "/api/context" + suffix)
+        assert status == 200
+        return json.loads(body)["context"]
+
+    assert "Kotlin" in context("")
+    assert "Postgres" not in context("?scope=global")
+    for query in ("", "&q=billing+deploys", "&query=billing+deploys"):
+        block = context("?scope=project%3Abilling" + query)
+        assert "Postgres" in block and "Fridays" in block and "Kotlin" not in block
+    assert context("?budget_tokens=1") == ""
+    for value in ("", "0", "-1", "1.5", "abc", "32769", "9" * 5000, "1&budget_tokens=2"):
+        status, _, body = _req(server, "GET", "/api/context?budget_tokens=" + value)
+        assert status == 400 and json.loads(body)["error"]
