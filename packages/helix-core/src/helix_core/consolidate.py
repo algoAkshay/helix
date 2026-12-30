@@ -76,7 +76,9 @@ def consolidate(
     out_hits: list[tuple[str, float]] | None = None,
 ) -> ConsolidationResult:
     now = utcnow()
-    hits = store.vector_search(embedding, k=max(1, search_k), scope=candidate.scope)
+    hits = store.vector_search(
+        embedding, k=max(1, search_k), scope=candidate.scope, include_global=False
+    )
     if out_hits is not None:
         out_hits.extend(hits)
     best_id, best_sim = hits[0] if hits else (None, 0.0)
@@ -183,6 +185,8 @@ def _noop(store, best, provenance, now, sim, op: str = "noop") -> ConsolidationR
 def _update(store, best, candidate, embedding, provenance, now, sim) -> ConsolidationResult:
     if len(candidate.content) > len(best.content):
         best.content = candidate.content
+    else:
+        embedding = None  # Keep the vector for the retained text.
     best.importance = max(best.importance, candidate.importance)
     best.confidence = min(best.confidence + 0.05, 1.0)
     best.attributes.update(candidate.attributes)

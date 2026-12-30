@@ -696,19 +696,27 @@ class SqliteStore:
         k: int,
         scope: str | None = None,
         statuses: tuple[str, ...] = ("active",),
+        *,
+        include_global: bool = True,
     ) -> list[tuple[str, float]]:
+        """Search visible scopes for recall, or the exact scope for consolidation."""
         with self._lock:
             if k <= 0 or not statuses:
                 return []
+            scopes: tuple[str, ...] | None = None
+            if scope is not None:
+                scopes = (scope,)
+                if include_global and scope != "global":
+                    scopes = tuple(sorted((scope, "global")))
             if self._ensure_vec_cache():
-                return self._vector_search_cached(query_vec, k, scope, statuses)
-            return self._vector_search_sql(query_vec, k, scope, statuses)
+                return self._vector_search_cached(query_vec, k, scopes, statuses)
+            return self._vector_search_sql(query_vec, k, scopes, statuses)
 
     def _vector_search_cached(
         self,
         query_vec: list[float],
         k: int,
-        scope: str | None,
+        scopes: tuple[str, ...] | None,
         statuses: tuple[str, ...],
     ) -> list[tuple[str, float]]:
         np = _load_numpy()
@@ -720,17 +728,16 @@ class SqliteStore:
         ):
             mat = self._ensure_np_mat(np)
             if mat is not None:
-                return self._vector_search_numpy(np, mat, query_vec, k, scope, statuses)
+                return self._vector_search_numpy(np, mat, query_vec, k, scopes, statuses)
 
         ids = self._vec_ids
         vecs = self._vec_arrays
         dot = _dot
         scored: list[tuple[float, int, str]] = []
         idx = 0
-        if scope is not None:
-            target_scopes = ("global",) if scope == "global" else tuple(sorted((scope, "global")))
+        if scopes is not None:
             target_statuses = tuple(dict.fromkeys(sorted(statuses)))
-            for sc in target_scopes:
+            for sc in scopes:
                 for st in target_statuses:
                     bucket = self._vec_buckets.get((sc, st))
                     if not bucket:
@@ -771,15 +778,14 @@ class SqliteStore:
         mat: Any,
         query_vec: list[float],
         k: int,
-        scope: str | None,
+        scopes: tuple[str, ...] | None,
         statuses: tuple[str, ...],
     ) -> list[tuple[str, float]]:
         ids = self._vec_ids
         slots: list[int] = []
-        if scope is not None:
-            target_scopes = ("global",) if scope == "global" else tuple(sorted((scope, "global")))
+        if scopes is not None:
             target_statuses = tuple(dict.fromkeys(sorted(statuses)))
-            for sc in target_scopes:
+            for sc in scopes:
                 for st in target_statuses:
                     bucket = self._vec_buckets.get((sc, st))
                     if bucket:
@@ -822,7 +828,7 @@ class SqliteStore:
         q32 = np.asarray(query_vec, dtype=np.float32)
         idx_arr = np.asarray(slots, dtype=np.intp)
         # Contiguous slice when scope is None and all slots match; else gather rows cleanly.
-        if scope is None and n == len(ids) and self._vec_alive == len(ids):
+        if scopes is None and n == len(ids) and self._vec_alive == len(ids):
             scores = mat[: len(ids)] @ q32
         else:
             scores = mat[idx_arr] @ q32
@@ -865,7 +871,7 @@ class SqliteStore:
         self,
         query_vec: list[float],
         k: int,
-        scope: str | None,
+        scopes: tuple[str, ...] | None,
         statuses: tuple[str, ...],
     ) -> list[tuple[str, float]]:
         q = (
@@ -873,9 +879,9 @@ class SqliteStore:
             f"JOIN memories m ON m.id=v.id WHERE m.status IN ({_ph(statuses)})"
         )
         args: list = list(statuses)
-        if scope:
-            q += " AND (m.scope=? OR m.scope='global')"
-            args.append(scope)
+        if scopes is not None:
+            q += f" AND m.scope IN ({_ph(scopes)})"
+            args.extend(scopes)
 
         cur = self.conn.cursor()
         cur.row_factory = None  # type: ignore[assignment]
