@@ -1,6 +1,6 @@
 # Installing Helix
 
-Helix is **local-first** and runs **$0 and offline by default** with zero cloud keys and zero telemetry.
+Helix is **local-first** and runs offline with hashing and deterministic extraction. Installation may download dependencies.
 
 > **PyPI status:** `helix-dna`, `helix-dna-core`, `helix-dna-cli`, `helix-dna-mcp`, and `helix-dna-sdk` are not yet published on PyPI. Until the first PyPI release, install from a local clone or unpacked source archive using the verified commands below.
 
@@ -17,15 +17,12 @@ Helix is **local-first** and runs **$0 and offline by default** with zero cloud 
 
 Clone or unzip the repository, create an isolated virtual environment, and install the workspace packages together in a single `pip install` command so sibling packages resolve locally:
 
+After installation, run the [offline walkthrough](#offline-walkthrough) to check the CLI and MCP together.
+
 ### Windows (PowerShell)
 
-If PowerShell blocks `Activate.ps1` with `PSSecurityException` / execution policy error, run once for your user account:
-
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-```
-
-Then create and activate a virtual environment and install Helix:
+Create and activate a virtual environment. If activation is blocked, skip
+`Activate.ps1` and use `.\.venv\Scripts\python.exe -m pip` for both install commands.
 
 ```powershell
 python -m venv .venv
@@ -38,7 +35,7 @@ If scripts are not on your `PATH` when activating outside a shell, invoke `.\.ve
 
 ### macOS / Linux (`bash` / `zsh`)
 
-*(Note: macOS and Linux runtime steps follow standard Python venv conventions and were not executed live on this Windows verification host; GitHub-hosted CI matrices cover Linux, Windows, and macOS once enabled.)*
+CI exercises the Python suite on both systems.
 
 ```bash
 python3 -m venv .venv
@@ -46,6 +43,13 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install ./packages/helix-core ./packages/helix-mcp ./packages/helix-cli ./packages/helix-sdk-python
 ```
+
+### Offline walkthrough
+
+From the repository root use `.\.venv\Scripts\python.exe examples\demo_session.py` in PowerShell
+or `.venv/bin/python examples/demo_session.py` on macOS/Linux. This starts a temporary database,
+checks an update from an independent MCP server, displays history and verifies a snapshot.
+The walkthrough requires the CLI and MCP packages.
 
 ### Minimal core-only install (no CLI, MCP, or PyNaCl)
 
@@ -60,15 +64,7 @@ pip install ./packages/helix-core
 | `[fast]` | `numpy>=1.26` vector screening accelerator | `pip install "./packages/helix-core[fast]"` |
 | `[embeddings]` | `fastembed>=0.3` (`BAAI/bge-small-en-v1.5` ONNX; explicit `fastembed` provider allows first-use download) | `pip install "./packages/helix-core[embeddings]"` |
 | `[crypto]` | `pynacl>=1.5`, `blake3>=0.4` (Note: `helix-cli` and `helix-sdk` already pull `pynacl>=1.5`) | `pip install "./packages/helix-core[crypto]"` |
-| `[postgres]` | Experimental `psycopg[binary]>=3.1`, `pgvector>=0.2` (`PgVectorStore` — partial parity) | `pip install "./packages/helix-core[postgres]"` |
-
-### After the first PyPI release
-
-Once published to PyPI (not live yet):
-
-```bash
-pip install helix-dna            # or: pipx install helix-dna
-```
+| `[postgres]` | Experimental, untested in this validation. `psycopg[binary]>=3.1`, `pgvector>=0.2` (`PgVectorStore` — partial parity) | `pip install "./packages/helix-core[postgres]"` |
 
 ---
 
@@ -113,7 +109,7 @@ To uninstall cleanly:
    ```bash
    pip uninstall -y helix-dna helix-dna-sdk helix-dna-cli helix-dna-mcp helix-dna-core
    ```
-2. Delete the local data directory (`%APPDATA%\helix`, `~/.local/share/helix`, or `$HELIX_HOME`).
+2. Keep your data directory to preserve memories and signing keys. If you want to remove the data too, back it up first and check the resolved path. A custom `HELIX_HOME` can contain unrelated files.
 3. Remove the `"helix"` server entry from any connected agent config (for example `~/.claude.json`, `~/.cursor/mcp.json`, `.vscode/mcp.json`, or `~/.codex/config.toml`). Note: `helix connect` saves a `.bak` backup before modifying existing config files.
 
 ---
@@ -134,6 +130,9 @@ To uninstall cleanly:
 - **`helix connect` refuses to modify a JSON file with comments / invalid JSON:**
   - Error: `cannot parse existing JSON in ... (comments/trailing commas or invalid JSON); back it up and merge the snippet from --print manually.` (`exit 1`).
   - Fix: Run `helix connect <agent> --print` and paste the printed JSON block manually into your JSONC/settings file so existing comments are preserved.
+
+On Windows, if the first MCP write stalls while loading NumPy, set
+`HELIX_DISABLE_NUMPY=1` in the [server environment](MCP_INTEGRATION.md) and restart it.
 
 ## Embedding selection and recovery
 

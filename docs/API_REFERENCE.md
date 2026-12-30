@@ -1,9 +1,11 @@
 # Helix — API Reference (MCP · Daemon · SDK)
 **Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD](TSD.md) · [MCP Integration](MCP_INTEGRATION.md) · [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
 
-Helix is a local-first, coding-agent-first, portable, `$0`-by-default AI memory layer. It exposes memory to agents over the **Model Context Protocol (MCP)**, ships a CLI and Python/TS SDKs, and runs as a single local daemon. This document is the canonical reference for the **MCP tool surface**, the **local Daemon REST API**, and the **SDKs**.
-
-> Design authority: **ADR-023** (MCP architecture — daemon + stdio shim, ~5 tools, token budget) and **ADR-024** (security posture). See [Decisions](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md).
+> **Implementation status for 0.1.1** — This is a design draft. The shared daemon,
+> dotted tool names, schemas and security policies below include proposals.
+> Use [MCP integration](MCP_INTEGRATION.md) for the shipped stdio server and underscore
+> tool names, and [the HTTP implementation](https://github.com/algoAkshay/helix/blob/d850ae8/packages/helix-core/src/helix_core/daemon.py)
+> for implemented routes. Each stdio process opens SQLite directly.
 
 ---
 
@@ -305,11 +307,6 @@ All `GET`/`POST` requests are subject to the same **`Origin` validation** as the
 
 ## 5. SDKs
 
-### 5.1 Python SDK
-
-```python
-from helix import Helix
-
 ### 5.1 Python SDK (`helix-dna-sdk`, `v0.1.1`)
 
 Runs directly over `helix_core.Engine` in-process (no running daemon required):
@@ -341,7 +338,7 @@ const ctx = await mem.context({ scope: "project:auth", query: "retry" });
 The TypeScript SDK accepts `context({ scope, query, budgetTokens })`. An omitted scope searches all scopes. A project includes global defaults even without a query. Explicit `global` restricts results to global memories. The budget estimates content tokens at four characters each, excluding labels. A tiny budget can return an empty string. Invalid budgets and duplicate parameters return HTTP 400.
 
 Exported methods: `remember`, `recall`, `context`, `list`, `get_`, `edit`, `forget`, `relate`, `stats`.
-Tested via 5 mocked-`fetch` Vitest unit tests; live daemon browser/Node runtime integration is not yet automated.
+Six mocked-fetch SDK tests passed. A separate local run exercised the built SDK against a temporary daemon.
 
 ---
 
