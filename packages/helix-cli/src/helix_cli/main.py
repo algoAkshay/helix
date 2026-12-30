@@ -439,6 +439,8 @@ def verify(file: str) -> None:
     console.print(f"signature: {sig}   integrity hash: {dbh}")
     console.print(f"signed by: [dim]{v['pubkey']}[/]")
     eng.close()
+    if not (v["signature_valid"] and v["db_hash_valid"]):
+        raise typer.Exit(1)
 
 
 @app.command(name="import")

@@ -50,3 +50,51 @@ def test_crypto_missing_pynacl_error_names_extra(monkeypatch) -> None:
         monkeypatch.setitem(sys.modules, mod, None)
     with pytest.raises(RuntimeError, match=r"helix-dna-core\[crypto\]"):
         crypto._nacl()
+
+
+def test_verify_exits_nonzero_on_tampered_strand(tmp_path: Path) -> None:
+    """A .dna whose signed manifest was altered must fail `helix verify` with exit code 1."""
+    import json
+    import zipfile
+
+    repo_root = Path(__file__).resolve().parents[3]
+    py_paths = os.pathsep.join(
+        str(repo_root / "packages" / pkg / "src")
+        for pkg in ("helix-core", "helix-cli", "helix-mcp")
+    )
+    env = {
+        **os.environ,
+        "HELIX_EMBEDDINGS_PROVIDER": "hashing",
+        "HELIX_HOME": str(tmp_path / "home"),
+        "HELIX_PASSPHRASE": "testpass",
+        "PYTHONPATH": py_paths,
+    }
+
+    def run(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, "-m", "helix_cli.main", *args],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env=env,
+        )
+
+    assert run("add", "We use Postgres for billing.", "--scope", "project:app").returncode == 0
+    good = tmp_path / "good.dna"
+    assert run("export", str(good)).returncode == 0
+    assert run("verify", str(good)).returncode == 0
+
+    bad = tmp_path / "bad.dna"
+    with zipfile.ZipFile(good) as zi, zipfile.ZipFile(bad, "w") as zo:
+        for info in zi.infolist():
+            data = zi.read(info.filename)
+            if info.filename == "manifest.json":
+                manifest = json.loads(data)
+                manifest["count_memories"] = 999
+                data = json.dumps(manifest).encode()
+            zo.writestr(info.filename, data)
+
+    res = run("verify", str(bad))
+    assert "INVALID" in res.stdout
+    assert res.returncode == 1
