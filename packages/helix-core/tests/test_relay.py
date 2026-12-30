@@ -168,9 +168,21 @@ def test_relay_content_length_and_body_size_limits(tmp_path: Path) -> None:
         httpd.server_close()
 
 
-def test_relay_atomic_write_interrupted_upload_and_payload_validation(tmp_path: Path) -> None:
+def test_relay_atomic_write_interrupted_upload_and_payload_validation(
+    tmp_path: Path, monkeypatch
+) -> None:
     httpd, base, port = _start_relay(tmp_path, token="secret", validate_dna=True)
     try:
+        handler = httpd.RequestHandlerClass
+        send = handler.send_response
+        pending = []
+
+        def observe_response(self, code, message=None):
+            if code >= 400:
+                pending.append(list((tmp_path / "relay-store").glob("*.tmp")))
+            return send(self, code, message)
+
+        monkeypatch.setattr(handler, "send_response", observe_response)
         good = HttpBackend(base, headers={"Authorization": "Bearer secret"})
         valid_v1 = _make_valid_dna_bytes("v1")
         good.put("prod.dna", valid_v1)
@@ -216,6 +228,8 @@ def test_relay_atomic_write_interrupted_upload_and_payload_validation(tmp_path: 
             good.put("prod.dna", bad_json_buf.getvalue())
         assert exc.value.code == 400
         assert good.get("prod.dna") == valid_v1
+
+        assert pending == [[], [], [], []]
 
         # 5) Valid replacement succeeds atomically
         valid_v2 = _make_valid_dna_bytes("v2")

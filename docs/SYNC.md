@@ -236,6 +236,7 @@ Conflicts are **never destructive** — both sides are always recoverable from h
 - **HTTP object store (`HttpBackend`, `http(s)://...`):** `PUT`/`GET` `{base}/{name}` with `404 -> None`; `list()` returns `[]`.
 - **Optional self-hosted HTTP relay (`helix_core/relay.py` / `helix relay`):**
   - Default bind is loopback `127.0.0.1:8788` (`ThreadingHTTPServer` with per-strand locking); binding any non-loopback address without a bearer token raises `ValueError`.
+  - PUT stages the declared bytes in a temporary file, validates the upload, and only then atomically replaces the destination. Rejections clean up before responding. A filesystem cleanup error yields HTTP 500.
   - Uses constant-time `hmac.compare_digest` bearer auth on the `Authorization` header (query-string token parameters return HTTP `400`).
   - Validates `Content-Length` (`411` missing, `400` malformed/`<= 0`, `413` above configurable `DEFAULT_MAX_BYTES = 64 MiB`), streams uploads into same-filesystem temp files, checks non-empty / non-truncated length (plus zip/manifest validation on `PK` headers or when `validate_dna=True`), and atomically swaps onto `[A-Za-z0-9][A-Za-z0-9._-]*\.dna` cleanly (no path traversal or filesystem path leaks).
   - Plain HTTP relays do not provide transport encryption — put a TLS reverse proxy in front of any non-loopback deployment.

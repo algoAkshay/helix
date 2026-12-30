@@ -36,6 +36,7 @@ _DRAIN_CAP_BYTES = 64 * 1024
 class _RelayServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 32  # Absorb bursts of concurrent sync connections.
 
 
 def _atomic_replace(src: Path, dst: Path) -> None:
@@ -209,11 +210,13 @@ def _make_handler(
                     self._json(413, {"error": "payload too large"}, close_conn=True)
                     return
 
-                self._handle_put_upload(name, parsed_cl)
+                status, body = self._handle_put_upload(name, parsed_cl)
+                self._json(status, body, close_conn=status != 200)
             except Exception:
                 self._json(500, {"error": "internal server error"}, close_conn=True)
 
-        def _handle_put_upload(self, name: str, content_length: int) -> None:
+        def _handle_put_upload(self, name: str, content_length: int) -> tuple[int, dict]:
+            """Finish cleanup before the caller can send the HTTP response."""
             tmp_path: Path | None = None
             head_magic = b""
             received = 0
@@ -233,15 +236,13 @@ def _make_handler(
                             head_magic = chunk[:4]
                         received += len(chunk)
                         if received > max_bytes:
-                            self._json(413, {"error": "payload too large"}, close_conn=True)
-                            return
+                            return 413, {"error": "payload too large"}
                         tmp.write(chunk)
                     tmp.flush()
                     os.fsync(tmp.fileno())
 
                 if received != content_length or received <= 0:
-                    self._json(400, {"error": "incomplete upload"}, close_conn=True)
-                    return
+                    return 400, {"error": "incomplete upload"}
 
                 if validate_dna or head_magic.startswith(b"PK"):
                     try:
@@ -255,20 +256,16 @@ def _make_handler(
                         json.JSONDecodeError,
                         zipfile.BadZipFile,
                     ):
-                        self._json(400, {"error": "invalid .dna archive"}, close_conn=True)
-                        return
+                        return 400, {"error": "invalid .dna archive"}
 
                 dest = root_resolved / name
                 with _lock_for(name):
                     _atomic_replace(tmp_path, dest)
                     tmp_path = None
-                self._json(200, {"ok": True, "strand": name})
+                return 200, {"ok": True, "strand": name}
             finally:
                 if tmp_path is not None:
-                    try:
-                        tmp_path.unlink(missing_ok=True)
-                    except OSError:
-                        pass
+                    tmp_path.unlink(missing_ok=True)
 
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
