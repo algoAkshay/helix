@@ -14,3 +14,17 @@ Strategy (TSD §11):
 
 The **no-key / offline ($0) path is a first-class CI configuration** so the free experience
 can never silently regress (CLAUDE.md rule 3).
+
+## Reproducing stabilization checks
+
+Run `python -m pytest -q -rs` from the repository root with the CI dependencies installed.
+Tests select hashing and disable the LLM by default. No keys or downloaded models are needed.
+`packages/helix-mcp/tests/test_stdio_shared.py` launches two real stdio servers against one
+temporary database and checks the saved history after both exit.
+
+For real semantic tests, install the embeddings extra and set `HELIX_TEST_FASTEMBED=1` in the
+test shell (PowerShell: `$env:HELIX_TEST_FASTEMBED="1"`). Run
+`python -m pytest packages/helix-core/tests/test_polish.py -k fastembed`.
+This allows a model download. Set `HF_HUB_OFFLINE=1` to require a populated cache instead.
+Unset the opt-in variable afterward. The separate pgvector test requires `HELIX_TEST_PG_DSN`
+pointing at a disposable test database.

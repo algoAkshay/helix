@@ -169,6 +169,7 @@ def test_write_scope_is_exact_but_recall_inherits_global(tmp_path, monkeypatch, 
     monkeypatch.setenv("HELIX_VEC_CACHE_MAX_BYTES", "0" if backend == "sql" else "10000000")
     if backend == "numpy":
         pytest.importorskip("numpy")
+        monkeypatch.delenv("HELIX_DISABLE_NUMPY", raising=False)
         assert sqlite_store._load_numpy() is not None
     else:
         monkeypatch.setattr(sqlite_store, "_load_numpy", lambda: None)

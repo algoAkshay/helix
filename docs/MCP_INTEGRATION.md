@@ -109,3 +109,7 @@ local Helix strand over MCP.
   keys, or raw provenance blobs beyond what a tool returns.
 - Writes go through redaction; secrets never enter the strand even via `memory.write`.
 - See [Security Model](SECURITY_MODEL.md) for the agent-exfiltration threat and mitigations.
+
+### Shared SQLite verification
+
+The shipped stdio entry point runs one process per client. Point both processes at the same `HELIX_HOME` and `HELIX_STRAND` for shared memory. The [integration test](../packages/helix-mcp/tests/test_stdio_shared.py) exercises `memory_write`, `memory_search`, `memory_get` and `memory_forget` through the MCP SDK with both sessions open. A project search includes global defaults. A project write can supersede only facts in that project.

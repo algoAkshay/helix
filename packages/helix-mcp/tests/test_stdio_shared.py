@@ -51,9 +51,9 @@ def test_shared_strand_across_processes(tmp_path):
     async def exercise():
         async with asyncio.timeout(120), _agent(tmp_path) as a, _agent(tmp_path) as b:
             old = (await a("memory_write", scope=scope, content=text))["results"][0]["id"]
-            assert (await b("memory_search", scope=scope, query="billing"))["results"][0][
-                "id"
-            ] == old
+            for agent in (b, a):  # Warm both caches before B changes the database.
+                initial = await agent("memory_search", scope=scope, query="billing")
+                assert initial["results"][0]["id"] == old
             assert not (await b("memory_search", scope=other, query="billing"))["results"]
             change = await b(
                 "memory_write",
