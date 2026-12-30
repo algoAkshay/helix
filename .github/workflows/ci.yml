@@ -44,9 +44,10 @@ jobs:
         if: matrix.check_style
         run: black --check packages conftest.py examples
 
-      - name: Mypy (types)
-        if: matrix.check_style
-        run: mypy packages/helix-core/src packages/helix-cli/src packages/helix-mcp/src packages/helix-sdk-python/src
+      # Check both supported versions against the stubs installed for that interpreter.
+      - name: Mypy (Python ${{ matrix.python }})
+        if: matrix.extra == ''
+        run: mypy --python-version "${{ matrix.python }}" packages/helix-core/src packages/helix-cli/src packages/helix-mcp/src packages/helix-sdk-python/src
 
       - name: Pytest
         env:
