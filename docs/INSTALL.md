@@ -58,7 +58,7 @@ pip install ./packages/helix-core
 | Extra | Adds | Command |
 |---|---|---|
 | `[fast]` | `numpy>=1.26` vector screening accelerator | `pip install "./packages/helix-core[fast]"` |
-| `[embeddings]` | `fastembed>=0.3` (`BAAI/bge-small-en-v1.5` ONNX; downloads model on first use) | `pip install "./packages/helix-core[embeddings]"` |
+| `[embeddings]` | `fastembed>=0.3` (`BAAI/bge-small-en-v1.5` ONNX; explicit `fastembed` provider allows first-use download) | `pip install "./packages/helix-core[embeddings]"` |
 | `[crypto]` | `pynacl>=1.5`, `blake3>=0.4` (Note: `helix-cli` and `helix-sdk` already pull `pynacl>=1.5`) | `pip install "./packages/helix-core[crypto]"` |
 | `[postgres]` | Experimental `psycopg[binary]>=3.1`, `pgvector>=0.2` (`PgVectorStore` — partial parity) | `pip install "./packages/helix-core[postgres]"` |
 
@@ -77,7 +77,7 @@ pip install helix-dna            # or: pipx install helix-dna
 Use a throwaway `HELIX_HOME` if you want an isolated sandbox directory, or omit `HELIX_HOME` to use your OS default strand directory:
 
 ```powershell
-$env:HELIX_EMBEDDINGS_PROVIDER = "hashing"   # optional; avoids downloading fastembed if installed
+$env:HELIX_EMBEDDINGS_PROVIDER = "hashing"   # explicit deterministic offline mode
 helix --version
 helix-mcp --version
 helix init
@@ -134,3 +134,24 @@ To uninstall cleanly:
 - **`helix connect` refuses to modify a JSON file with comments / invalid JSON:**
   - Error: `cannot parse existing JSON in ... (comments/trailing commas or invalid JSON); back it up and merge the snippet from --print manually.` (`exit 1`).
   - Fix: Run `helix connect <agent> --print` and paste the printed JSON block manually into your JSONC/settings file so existing comments are preserved.
+
+## Embedding selection and recovery
+
+Run `helix doctor` to check the active model and dimension. The `fastembed` field reports package
+availability only. No API key is needed. Set `HELIX_LLM_PROVIDER=none` for deterministic extraction.
+
+- `HELIX_EMBEDDINGS_PROVIDER=local` (default) tries the cached model. A fresh strand warns and
+  uses 256-dimensional hashing if the package or model is unavailable. Hashing matches words and
+  character fragments, so paraphrases with no shared terms may rank poorly.
+- `hashing` selects that mode directly. A hashing strand stays on hashing in default mode even
+  after a model is installed.
+- To use semantic embeddings, install `pip install "./packages/helix-core[embeddings]"`.
+  Set `HELIX_EMBEDDINGS_PROVIDER=fastembed` and `HELIX_LOCAL_EMBED_MODEL=BAAI/bge-small-en-v1.5`
+  (or the exact name shown by a mismatch error). Run `helix init` with network access to populate
+  the cache, then use `local` offline. Check the active model before adding data.
+
+If a pinned model is missing, restore its cache or use the download procedure above with the original
+model. A mismatch blocks opening the strand. To continue offline without it, set a **new**
+`HELIX_STRAND` name and select `hashing`. This creates a separate database. To migrate, export from
+a working installation and import into a new strand with the desired provider. Import converts
+vectors when the model or dimension differs. Stop other clients before replacing a live strand.

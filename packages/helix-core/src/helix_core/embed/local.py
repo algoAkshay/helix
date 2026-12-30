@@ -13,11 +13,13 @@ from .base import normalize
 class LocalEmbedder:
     """bge-small-en-v1.5 (384-dim) via fastembed ONNX, on CPU, no API cost."""
 
-    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5") -> None:
+    def __init__(
+        self, model_name: str = "BAAI/bge-small-en-v1.5", *, local_files_only: bool = True
+    ) -> None:
         from fastembed import TextEmbedding  # lazy; raises ImportError if absent
 
         self._model_name = model_name
-        self._model = TextEmbedding(model_name=model_name)
+        self._model = TextEmbedding(model_name=model_name, local_files_only=local_files_only)
         self._dim = self._probe_dim()
 
     def _probe_dim(self) -> int:

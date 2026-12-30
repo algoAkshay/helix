@@ -207,7 +207,7 @@ No topology changes the core; they only flip which pluggable backend is active.
 |---|---|
 | No network / no key | Deterministic extractor + local embeddings; full core works |
 | LLM provider down / rate-limited | Router falls back (Gemini→OpenAI→deterministic); never blocks or loses data |
-| Embedding model missing on first run | Download + cache; clear progress; offline after |
+| Embedding model missing on first run | Default local checks cache, warns and uses hashing on a new strand. Explicit fastembed allows download. Restore the original model for a pinned strand. |
 | Crash mid-write | Atomic temp-write + WAL → no partial/corrupt strand |
 | Import tampered/incompatible strand | Signature/schema check fails closed with guidance |
 | Conflicting facts | Resolver supersedes (reversible); user can override |

@@ -52,8 +52,8 @@ def test_erase_flags_derived_dependents(tmp_path):
         id="der1", type=MemoryType.FACT, content="Insight about storage", scope="global"
     )
     with eng.store.tx():
-        eng.store.upsert_memory(base, [0.0])
-        eng.store.upsert_memory(derived, [0.0])
+        eng.store.upsert_memory(base, eng.embedder.embed([base.content])[0])
+        eng.store.upsert_memory(derived, eng.embedder.embed([derived.content])[0])
         eng.store.add_edge(
             Edge(
                 id=edge_id("der1", "derived_from", "base1"),

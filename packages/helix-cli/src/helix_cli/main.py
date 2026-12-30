@@ -62,7 +62,11 @@ def main_callback(
 
 
 def _engine() -> Engine:
-    return Engine()
+    try:
+        return Engine()
+    except (RuntimeError, ValueError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
 
 
 @app.command()
@@ -390,11 +394,7 @@ def doctor() -> None:
     for key, val in s.items():
         table.add_row(key, str(val))
     console.print(table)
-    console.print(
-        "[green]OK - running fully local and $0[/]"
-        if not s["fastembed"]
-        else "[green]OK - fastembed available (local embeddings)[/]"
-    )
+    console.print(f"Active embeddings: {s['embedding_model']} ({s['embedding_dim']}d)")
     eng.close()
 
 

@@ -58,7 +58,7 @@ def test_consolidate_sleep_promotes_reinforced_episode(tmp_path):
     ep.cognitive = Cognitive.EPISODIC
     ep.attributes["_reinforced"] = 3  # recalled several times -> ready to semanticize
     with eng.store.tx():
-        eng.store.upsert_memory(ep, [0.0])
+        eng.store.upsert_memory(ep, eng.embedder.embed([ep.content])[0])
     res = eng.consolidate_sleep(reflect=False)
     assert res["promoted"] == 1
     got = eng.store.get_memory("ep1")

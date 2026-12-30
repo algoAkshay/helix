@@ -11,7 +11,8 @@ from pathlib import Path
 # Force the dependency-free hashing embedder in tests so the suite stays fast, hermetic, and
 # offline even when fastembed is installed. Real usage defaults to fastembed (bge-small) per
 # ADR-006; the explicit fastembed tests instantiate LocalEmbedder directly.
-os.environ.setdefault("HELIX_EMBEDDINGS_PROVIDER", "hashing")
+os.environ["HELIX_EMBEDDINGS_PROVIDER"] = "hashing"
+os.environ["HELIX_LLM_PROVIDER"] = "none"
 
 _ROOT = Path(__file__).parent
 _SRC = [

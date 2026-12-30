@@ -60,8 +60,8 @@ def test_conflict_edge_surfaces_in_api(tmp_path):
     eng = Engine(Config(home=tmp_path))
     a, b = _mem("a1", "Deploys are frozen on Fridays"), _mem("b1", "Deploys are allowed any day")
     with eng.store.tx():
-        eng.store.upsert_memory(a, [0.0])
-        eng.store.upsert_memory(b, [0.0])
+        eng.store.upsert_memory(a, eng.embedder.embed([a.content])[0])
+        eng.store.upsert_memory(b, eng.embedder.embed([b.content])[0])
         _flag_conflict(eng.store, "a1", "b1", 0.7)
     pairs = eng.conflicts()
     assert len(pairs) == 1
@@ -78,7 +78,7 @@ def test_review_queue_prioritizes_stale_then_resolve(tmp_path):
     stale.attributes["_stale_suspected"] = True
     stale.attributes["_stale_reason"] = "references 'sqlite'"
     with eng.store.tx():
-        eng.store.upsert_memory(stale, [0.0])
+        eng.store.upsert_memory(stale, eng.embedder.embed([stale.content])[0])
     q = eng.review_queue()
     assert q and q[0]["kind"] == "stale"
     # Keeping it clears the flag.

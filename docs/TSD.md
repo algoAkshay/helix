@@ -327,8 +327,7 @@ CI runs the full matrix; the no-key/offline path is tested as a first-class conf
 - **Strand schema version** in `meta`; the codec migrates forward and refuses unknown-newer
   strands with guidance.
 - **MCP surface** is semver'd; agents negotiate the protocol version.
-- **Embedding space** is pinned per strand; changing providers triggers a tracked re-embed,
-  never a silent mismatch.
+- **Embedding space** is pinned per strand. Opening with an incompatible model fails. Import can re-embed when the model or dimension changes.
 
 ---
 
