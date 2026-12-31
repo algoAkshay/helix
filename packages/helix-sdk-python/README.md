@@ -12,3 +12,5 @@ hits = mem.recall("how do we format API errors?", scope="project:billing-svc")
 
 Mirrors the MCP surface ([`docs/MCP_INTEGRATION.md`](../../docs/MCP_INTEGRATION.md)). Thin
 wrapper over [`helix-core`](../helix-core).
+
+Search with `recall()` first. Pass a result’s exact `hit.memory.id` to `forget()` or permanent `erase()`. Unknown IDs leave memories unchanged.

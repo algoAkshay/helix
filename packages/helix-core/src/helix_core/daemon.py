@@ -91,6 +91,22 @@ def _make_handler(engine: Engine):
             elif u.path == "/api/search":
                 hits = engine.recall(q.get("q", ""), scope=scope, k=int(q.get("k", 12)))
                 self._json({"results": [hit_to_dict(h) for h in hits]})
+            elif u.path == "/api/context":
+                params = parse_qs(u.query, keep_blank_values=True)
+                if any(len(values) != 1 for values in params.values()) or (
+                    "q" in params and "query" in params
+                ):
+                    self._json({"error": "duplicate context parameter"}, 400)
+                    return
+                raw = params.get("budget_tokens", ["1500"])[0]
+                if not (
+                    raw.isascii() and raw.isdecimal() and len(raw) <= 5 and 1 <= int(raw) <= 32768
+                ):
+                    self._json({"error": "budget_tokens must be an integer from 1 to 32768"}, 400)
+                    return
+                query = q.get("q", q.get("query", "")).strip() or None
+                block = engine.context(scope=scope, query=query, budget_tokens=int(raw))
+                self._json({"context": block})
             elif u.path == "/api/about":
                 self._json(engine.about(q.get("q", ""), k=int(q.get("k", 8))))
             elif u.path == "/api/proactive":

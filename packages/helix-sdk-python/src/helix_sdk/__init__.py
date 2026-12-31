@@ -53,6 +53,7 @@ class Helix:
         return self._engine.edit_memory(memory_id, **fields)
 
     def forget(self, id_or_query: str):
+        """Soft-delete only by exact ID. Use recall first to find it."""
         return self._engine.forget(id_or_query)
 
     def relate(self, from_id: str, to_id: str, relation: str = "related_to") -> str:
@@ -102,6 +103,7 @@ class Helix:
         return self._engine.consolidate_sleep(**kw)
 
     def erase(self, id_or_query: str) -> dict:
+        """Permanently delete only by exact ID. Use recall first to find it."""
         return self._engine.erase(id_or_query)
 
     # --- v2: procedural / skill memory ---

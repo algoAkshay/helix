@@ -41,9 +41,15 @@ from .stores.sqlite_store import SqliteStore
 class Engine:
     def __init__(self, config: Config | None = None) -> None:
         self.config = config or load()
-        self.embedder = get_embedder(self.config)
         self.store = SqliteStore(self.config.strand_path)
-        self.store.ensure_embedding_space(self.embedder.model, self.embedder.dim)
+        try:
+            self.embedder = get_embedder(
+                self.config, pinned_model=self.store.get_meta("embedding_model")
+            )
+            self.store.ensure_embedding_space(self.embedder.model, self.embedder.dim)
+        except Exception:
+            self.store.close()
+            raise
         self.router = None
         self._reranker_obj = None
         self.extractor = self._build_extractor()
@@ -421,7 +427,8 @@ class Engine:
             now = utcnow()
             mems = [
                 m
-                for m in self.store.all_memories(scope=scope, limit=200)
+                for visible_scope in ([scope, "global"] if scope and scope != "global" else [scope])
+                for m in self.store.all_memories(scope=visible_scope, limit=200)
                 if not m.attributes.get("_hub")
             ]
             hits = sorted(
@@ -432,14 +439,11 @@ class Engine:
         return pack_context(hits, budget_tokens)
 
     def forget(self, id_or_query: str) -> list[str]:
-        """Soft-delete by id, or the top match for a query (recoverable via history)."""
-        mem = self.store.get_memory(id_or_query)
-        if mem is None:
-            hits = self.recall(id_or_query, k=1)
-            if not hits:
-                return []
-            mem = hits[0].memory
+        """Soft-delete an exact active ID. Search first to resolve text to an ID."""
         with self.store.tx():
+            mem = self.store.get_memory(id_or_query)
+            if mem is None or mem.status != Status.ACTIVE:
+                return []
             mem.status = Status.FORGOTTEN
             mem.updated_at = utcnow()
             self.store.upsert_memory(mem)
@@ -512,7 +516,7 @@ class Engine:
         return mem
 
     def erase(self, id_or_query: str) -> dict:
-        """Irreversibly erase a fact and cascade (GDPR Art. 17 / v2 plan §4.1).
+        """Irreversibly erase by exact ID and cascade (GDPR Art. 17 / v2 plan §4.1).
 
         Unlike `forget` (soft, recoverable), this hard-deletes the memory, its embedding, its
         FTS row, and its edges; records a tombstone so a later merge can't resurrect it; and
@@ -521,10 +525,7 @@ class Engine:
         """
         mem = self.store.get_memory(id_or_query)
         if mem is None:
-            hits = self.recall(id_or_query, k=1)
-            if not hits:
-                return {"erased": 0}
-            mem = hits[0].memory
+            return {"erased": 0}
         dependents = [
             e.from_id for e in self.store.edges_by_relation("derived_from") if e.to_id == mem.id
         ]
@@ -1645,12 +1646,21 @@ class Engine:
 
         pw = self._passphrase(passphrase)
         if replace:
-            self.store.close()
-            try:
-                manifest = import_dna(Path(path), self.config.strand_path, passphrase=pw)
-            finally:
-                self.store = SqliteStore(self.config.strand_path)
-            reembedded = self._reembed_if_needed(self.store) if reembed else 0
+            # Validate and convert away from the live strand. Failure leaves it open and intact.
+            with tempfile.TemporaryDirectory(dir=self.config.home) as folder:
+                staged = Path(folder) / "incoming.db"
+                manifest = import_dna(Path(path), staged, passphrase=pw)
+                incoming = SqliteStore(staged)
+                try:
+                    reembedded = self._reembed_if_needed(incoming) if reembed else 0
+                    incoming.ensure_embedding_space(self.embedder.model, self.embedder.dim)
+                finally:
+                    incoming.close()
+                self.store.close()
+                try:
+                    staged.replace(self.config.strand_path)
+                finally:
+                    self.store = SqliteStore(self.config.strand_path)
             return {
                 "strand": self.config.strand,
                 "dest": str(self.config.strand_path),
@@ -1659,6 +1669,8 @@ class Engine:
             }
         name = as_strand or "imported"
         dest = self.config.home / f"{name}.helix.db"
+        if dest.resolve() == self.config.strand_path.resolve():
+            raise ValueError("Use replace=True to replace the active strand")
         manifest = import_dna(Path(path), dest, passphrase=pw)
         reembedded = 0
         if reembed:
@@ -1670,7 +1682,9 @@ class Engine:
         return {"strand": name, "dest": str(dest), "manifest": manifest, "reembedded": reembedded}
 
     def _reembed_if_needed(self, store: SqliteStore) -> int:
-        if store.get_meta("embedding_model") == self.embedder.model:
+        if store.get_meta("embedding_model") == self.embedder.model and store.get_meta(
+            "embedding_dim"
+        ) == str(self.embedder.dim):
             return 0
         return store.reembed(self.embedder)
 

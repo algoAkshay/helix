@@ -467,23 +467,51 @@ class SqliteStore:
             return row["value"] if row else None
 
     def ensure_embedding_space(self, model: str, dim: int) -> None:
-        """Pin the embedding space on first write; refuse a silent mismatch (ADR-006)."""
-        with self._lock:
+        """Pin the embedding space on first open; refuse a silent mismatch (ADR-006)."""
+        with self.tx():
+            # Serialize first opens across processes. Write both keys in one transaction.
+            self.conn.execute("BEGIN IMMEDIATE")
             cur_model = self.get_meta("embedding_model")
-            if cur_model is None:
-                self.set_meta("embedding_model", model)
-                self.set_meta("embedding_dim", str(dim))
-                self.set_meta("schema_version", "1")
-                return
-            if cur_model != model or int(self.get_meta("embedding_dim") or 0) != dim:
+            cur_dim = self.get_meta("embedding_dim")
+            if cur_model is None and cur_dim is None:
+                if self.conn.execute("SELECT 1 FROM vectors LIMIT 1").fetchone():
+                    raise ValueError(
+                        "Missing embedding metadata. Restore a known-good strand backup."
+                    )
+                self.conn.executemany(
+                    "INSERT OR IGNORE INTO meta(key,value) VALUES(?,?)",
+                    [
+                        ("embedding_model", model),
+                        ("embedding_dim", str(dim)),
+                        ("schema_version", "1"),
+                    ],
+                )
+            elif cur_model != model or cur_dim != str(dim):
+                recovery = (
+                    "Set HELIX_EMBEDDINGS_PROVIDER=hashing"
+                    if (cur_model or "").startswith("helix-hashing-")
+                    else f"Restore the original model and set HELIX_EMBEDDINGS_PROVIDER=fastembed and HELIX_LOCAL_EMBED_MODEL={cur_model}"
+                )
                 raise ValueError(
-                    f"strand uses embedding space {cur_model}/{self.get_meta('embedding_dim')}, "
-                    f"not {model}/{dim}; re-embed required (not yet automated in Phase 1)."
+                    f"Strand requires {cur_model}/{cur_dim}, selected {model}/{dim}. "
+                    f"{recovery}, or choose a new HELIX_STRAND."
+                )
+
+            elif self.conn.execute(
+                "SELECT 1 FROM vectors WHERE dim != ? OR length(data) != ? LIMIT 1",
+                (dim, dim * 4),
+            ).fetchone():
+                raise ValueError(
+                    "Stored vectors differ from the pinned dimension. Restore a known-good strand backup."
                 )
 
     # --- writes ---
     def upsert_memory(self, mem: Memory, embedding: list[float] | None = None) -> None:
         with self._lock:
+            if embedding is not None:
+                dim = self.get_meta("embedding_dim")
+                if dim is not None and str(len(embedding)) != dim:
+                    raise ValueError(f"Expected {dim} embedding dimensions, got {len(embedding)}")
             before_changes = self.conn.total_changes
             self.conn.execute(
                 """INSERT INTO memories
@@ -696,19 +724,27 @@ class SqliteStore:
         k: int,
         scope: str | None = None,
         statuses: tuple[str, ...] = ("active",),
+        *,
+        include_global: bool = True,
     ) -> list[tuple[str, float]]:
+        """Search visible scopes for recall, or the exact scope for consolidation."""
         with self._lock:
             if k <= 0 or not statuses:
                 return []
+            scopes: tuple[str, ...] | None = None
+            if scope is not None:
+                scopes = (scope,)
+                if include_global and scope != "global":
+                    scopes = tuple(sorted((scope, "global")))
             if self._ensure_vec_cache():
-                return self._vector_search_cached(query_vec, k, scope, statuses)
-            return self._vector_search_sql(query_vec, k, scope, statuses)
+                return self._vector_search_cached(query_vec, k, scopes, statuses)
+            return self._vector_search_sql(query_vec, k, scopes, statuses)
 
     def _vector_search_cached(
         self,
         query_vec: list[float],
         k: int,
-        scope: str | None,
+        scopes: tuple[str, ...] | None,
         statuses: tuple[str, ...],
     ) -> list[tuple[str, float]]:
         np = _load_numpy()
@@ -720,17 +756,16 @@ class SqliteStore:
         ):
             mat = self._ensure_np_mat(np)
             if mat is not None:
-                return self._vector_search_numpy(np, mat, query_vec, k, scope, statuses)
+                return self._vector_search_numpy(np, mat, query_vec, k, scopes, statuses)
 
         ids = self._vec_ids
         vecs = self._vec_arrays
         dot = _dot
         scored: list[tuple[float, int, str]] = []
         idx = 0
-        if scope is not None:
-            target_scopes = ("global",) if scope == "global" else tuple(sorted((scope, "global")))
+        if scopes is not None:
             target_statuses = tuple(dict.fromkeys(sorted(statuses)))
-            for sc in target_scopes:
+            for sc in scopes:
                 for st in target_statuses:
                     bucket = self._vec_buckets.get((sc, st))
                     if not bucket:
@@ -771,15 +806,14 @@ class SqliteStore:
         mat: Any,
         query_vec: list[float],
         k: int,
-        scope: str | None,
+        scopes: tuple[str, ...] | None,
         statuses: tuple[str, ...],
     ) -> list[tuple[str, float]]:
         ids = self._vec_ids
         slots: list[int] = []
-        if scope is not None:
-            target_scopes = ("global",) if scope == "global" else tuple(sorted((scope, "global")))
+        if scopes is not None:
             target_statuses = tuple(dict.fromkeys(sorted(statuses)))
-            for sc in target_scopes:
+            for sc in scopes:
                 for st in target_statuses:
                     bucket = self._vec_buckets.get((sc, st))
                     if bucket:
@@ -822,7 +856,7 @@ class SqliteStore:
         q32 = np.asarray(query_vec, dtype=np.float32)
         idx_arr = np.asarray(slots, dtype=np.intp)
         # Contiguous slice when scope is None and all slots match; else gather rows cleanly.
-        if scope is None and n == len(ids) and self._vec_alive == len(ids):
+        if scopes is None and n == len(ids) and self._vec_alive == len(ids):
             scores = mat[: len(ids)] @ q32
         else:
             scores = mat[idx_arr] @ q32
@@ -865,7 +899,7 @@ class SqliteStore:
         self,
         query_vec: list[float],
         k: int,
-        scope: str | None,
+        scopes: tuple[str, ...] | None,
         statuses: tuple[str, ...],
     ) -> list[tuple[str, float]]:
         q = (
@@ -873,9 +907,9 @@ class SqliteStore:
             f"JOIN memories m ON m.id=v.id WHERE m.status IN ({_ph(statuses)})"
         )
         args: list = list(statuses)
-        if scope:
-            q += " AND (m.scope=? OR m.scope='global')"
-            args.append(scope)
+        if scopes is not None:
+            q += f" AND m.scope IN ({_ph(scopes)})"
+            args.extend(scopes)
 
         cur = self.conn.cursor()
         cur.row_factory = None  # type: ignore[assignment]
@@ -1155,21 +1189,27 @@ class SqliteStore:
         Used on import when a strand's embedding space differs from the local one (ADR-006);
         avoids mixing vector spaces. Hub nodes have no vector and are left untouched.
         """
-        with self._lock:
+        with self.tx():
             rows = self.conn.execute(
                 "SELECT v.id AS id, m.content AS content FROM vectors v JOIN memories m ON m.id=v.id"
             ).fetchall()
             if rows:
                 vecs = embedder.embed([r["content"] for r in rows])
-                for r, vec in zip(rows, vecs):
+                for r, vec in zip(rows, vecs, strict=True):
+                    if len(vec) != embedder.dim:
+                        raise ValueError("Wrong embedding dimension during re-embedding")
                     self.conn.execute(
                         "UPDATE vectors SET dim=?, data=? WHERE id=?",
                         (len(vec), to_bytes(vec), r["id"]),
                     )
-            self.set_meta("embedding_provider", "local")
-            self.set_meta("embedding_model", embedder.model)
-            self.set_meta("embedding_dim", str(embedder.dim))
-            self.conn.commit()
+            self.conn.executemany(
+                "INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)",
+                [
+                    ("embedding_provider", "local"),
+                    ("embedding_model", embedder.model),
+                    ("embedding_dim", str(embedder.dim)),
+                ],
+            )
             self._invalidate_vec_cache()
             return len(rows)
 

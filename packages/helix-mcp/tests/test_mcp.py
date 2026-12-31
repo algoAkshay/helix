@@ -60,6 +60,9 @@ def test_toolset_relate_and_forget(tmp_path):
     b = t.write("Service B also uses Redis.", scope="project:p")["results"][0]["id"]
     assert t.relate(a, b, "related_to")["ok"] is True
     assert t.relate(a, "missing-id")["ok"] is False
+    rejected = t.forget("Service A uses Redis.")
+    assert not rejected["ok"] and not rejected["forgot"]
+    assert "memory_search" in rejected["error"]
     f = t.forget(a)
     assert f["ok"] and a in f["forgot"]
 

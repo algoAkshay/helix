@@ -3,6 +3,58 @@
 All notable changes to Helix are documented here. Format: [Keep a Changelog](https://keepachangelog.com);
 this project aims for [Semantic Versioning](https://semver.org).
 
+## [Unreleased] — 0.1.1 stabilization
+
+Based on GitHub main `6b52592`. See [ADR-040](DECISIONS.md#adr-040--scope-boundaries-deletion-and-embedding-compatibility-011-stabilization).
+
+### Correctness and compatibility
+
+- Preserve the local `helix verify` fix and tamper test. An invalid result previously printed
+  a message but returned success. Failed signature or database hash verification exits 1.
+- The TypeScript SDK called an absent route and mocked fetch hid the 404. Implement
+  `GET /api/context` using the engine. Accept `scope`, `q` or `query`, and optional
+  `budget_tokens` (SDK `budgetTokens`, 1–32768). Context without a query now includes
+  global defaults alongside project facts, matching focused recall.
+- Consolidation reused retrieval's global-inclusive top-k. Filter before ranking on all SQLite
+  paths. A 300-fact replay went from nine out-of-scope project memberships to zero. Four write
+  decisions changed, shifting generated IDs, graph structure and ranks. Regenerated the exact
+  ten-query snapshot and two graph digests, retained operation counts and score tolerances,
+  and added a graph scope invariant. Cached and streaming replays agreed.
+- Shorter or equal-length updates previously stored a candidate vector with the retained text.
+  Preserve the original vector in that case. This does not repair previously mismatched text.
+- ID misses in forget and erase used to select the nearest semantic hit. Search first, then
+  pass an exact ID. MCP retains `id_or_query`. Unknown IDs do nothing.
+- Relay error responses raced temporary-file cleanup. Return results after cleanup and keep
+  the atomic swap after validation. Increased the connection backlog after a Windows burst
+  test timed out. The focused rerun and final suite passed.
+- Local FastEmbed initialization previously attempted downloads and silently fell back.
+  Default to cached weights, warn on fallback and keep hashing strands pinned. Pin both
+  metadata fields atomically, validate widths, and stage active imports before replacement.
+  Import previously checked only the model name. See [recovery instructions](docs/INSTALL.md#embedding-selection-and-recovery).
+  Evaluation and test fixtures now use real hashing vectors instead of one-element placeholders.
+
+### Local validation on Windows, Python 3.12
+
+| Check | Baseline | Stabilized |
+| --- | --- | --- |
+| pytest | 381 passed, 2 failed, 1 skipped (40.59 s) | 393 passed, 0 failed, 3 skipped (72.29 s) |
+| Ruff 0.15.17 | passed | passed |
+| Black 26.10.1 | 1 file needed formatting | 98 files clean |
+| Mypy 2.1.0 | Python 3.11 target failed parsing installed NumPy 2.5.5 stubs | 54 source files passed with `--python-version 3.12` |
+| TypeScript SDK | 5 tests and type check passed | 6 tests, type check, ESM/CJS and declarations passed |
+| Dashboard | production build passed | production build passed, client unchanged |
+
+The two baseline failures required an uncached FastEmbed model. These tests are now opt-in
+with assertions intact. The third skip was pgvector without a test DSN. See [test instructions](tests/README.md).
+Real model semantics and Postgres remain unverified. The SDK lint script could not run because
+ESLint is undeclared and unavailable. The repository's default Mypy target remains 3.11.
+
+Additional checks passed with synthetic data only. Two independent MCP servers shared one SQLite
+strand and observed supersession and exact deletion. The built JS SDK called a live temporary
+daemon for scoped context, budget validation and safe deletion. An empty FastEmbed cache with
+downloads disabled and no provider keys produced a warning and successful hashing write/recall.
+Token budgets are estimates. Ordered MCP handoffs do not prove concurrent write conflict resolution.
+
 ## [Unreleased] — v3 Wave A: "Memory that compounds"
 
 From a July-2026 frontier sweep (agent-memory survey + preprints, long-horizon coding benchmarks,

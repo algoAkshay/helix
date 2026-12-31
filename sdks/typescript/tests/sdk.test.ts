@@ -144,6 +144,16 @@ describe("Helix TypeScript SDK (mocked fetch)", () => {
     expect(fetchMock.mock.calls[7][0]).toBe("http://127.0.0.1:8787/api/stats");
   });
 
+  it("forwards a context budget and surfaces invalid budgets", async () => {
+    const mock = vi.fn().mockResolvedValueOnce(jsonResponse({ context: "" }))
+      .mockResolvedValueOnce(jsonResponse({ error: "invalid budget" }, 400));
+    vi.stubGlobal("fetch", mock);
+    const sdk = new Helix();
+    expect(await sdk.context({ budgetTokens: 1 })).toBe("");
+    expect(mock).toHaveBeenCalledWith("http://127.0.0.1:8787/api/context?budget_tokens=1");
+    await expect(sdk.context({ budgetTokens: -1 })).rejects.toThrow("400");
+  });
+
   it("throws descriptive errors on 4xx and 5xx HTTP responses and propagates network errors", async () => {
     const fetchMock = vi
       .fn()

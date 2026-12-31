@@ -176,8 +176,8 @@ def run_capability_eval(home: Path | None = None) -> dict:
                 old = Memory(id=f"o{si}", type=MemoryType.FACT, content=old_c, scope=sc)
                 dep = Memory(id=f"d{si}", type=MemoryType.FACT, content=dep_c, scope=sc)
                 with eng.store.tx():
-                    eng.store.upsert_memory(old, [0.0])
-                    eng.store.upsert_memory(dep, [0.0])
+                    eng.store.upsert_memory(old, eng.embedder.embed([old.content])[0])
+                    eng.store.upsert_memory(dep, eng.embedder.embed([dep.content])[0])
                     flag_stale_dependents(eng.store, old, new_c, utcnow())
                 dm = eng.store.get_memory(f"d{si}")
                 flagged = bool(dm.attributes.get("_stale_suspected")) if dm else False

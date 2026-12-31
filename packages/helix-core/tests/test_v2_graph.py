@@ -30,8 +30,8 @@ def test_changes_lists_supersession_transitions(tmp_path):
     old.valid_to = utcnow()
     new = _mem("new1", "We use Postgres")
     with eng.store.tx():
-        eng.store.upsert_memory(old, [0.0])
-        eng.store.upsert_memory(new, [0.0])
+        eng.store.upsert_memory(old, eng.embedder.embed([old.content])[0])
+        eng.store.upsert_memory(new, eng.embedder.embed([new.content])[0])
         eng.store.add_edge(
             Edge(
                 id=edge_id("new1", "supersedes", "old1"),

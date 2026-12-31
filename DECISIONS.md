@@ -741,3 +741,24 @@ Auto-distill *every* trajectory — rejected (only observed-success trajectories
 **Consequences.** ...
 **Alternatives considered.** ...
 ```
+
+## ADR-040 — Scope boundaries, deletion and embedding compatibility (0.1.1 stabilization)
+
+**Decision.** Filter consolidation candidates by exact scope before top-k selection. Recall and
+context inherit global defaults. Scope is a relevance rule, not an authorization boundary.
+Deletion needs an exact ID even when a legacy parameter name mentions queries. Keep the SDK
+and MCP argument names compatible. This costs one search when the caller lacks an ID and prevents
+accidental deletion of a nearest neighbor.
+
+**Embedding policy (refines ADR-006/017).** Default local initialization uses cached weights only.
+Explicit FastEmbed selection permits downloads. Warn on fallback, respect existing hashing pins,
+and reject incompatible opens. Pin model and width in one SQLite transaction. Check stored vector
+dimensions on open and incoming widths on write. The open check costs a scan. It cannot detect an
+old vector with the right width but the wrong text. Keep the vector with the winning text during
+consolidation. Re-embed imported records transactionally if either model or dimension changes.
+Stage active replacements beside the database before swapping, at the cost of temporary disk space.
+
+**Concurrency.** Independent stdio processes share SQLite WAL. The vector cache checks SQLite
+data_version for other connections' commits. The integration test covers ordered handoffs, not
+simultaneous conflicting edits. The HTTP relay sends upload results only after staging and
+cleanup finish. Atomic replacement preserves the last successful file on rejection.

@@ -221,7 +221,7 @@ Helix is local-first, so disk is cheap and trust matters more than space. **Forg
 2. **Reversibility of decay.** A faded memory can be reinforced ([§5](#5-reinforcement-on-recall-sm-2-adr-014)) back into default retrieval if it turns out to matter again; deletion is irreversible, decay is not.
 3. **Auditability.** Security and provenance review need the full history, including memories that fell out of working use.
 
-Below-floor memories are candidates for **consolidation** (roll several stale episodes into one semantic summary) — but the originals are archived, not erased. Hard deletion is reserved for explicit user action (`helix forget --hard`) and secrets redaction, both covered in [Security](SECURITY_MODEL.md).
+Below-floor memories are candidates for **consolidation** (roll several stale episodes into one semantic summary) — but the originals are archived, not erased. Hard deletion is reserved for explicit user action (`helix erase ID` after `helix search`) and secrets redaction, both covered in [Security](SECURITY_MODEL.md).
 
 ---
 
@@ -257,7 +257,7 @@ These are the named risks the design above is built to resist; each maps to a sp
 | D12 | **Consolidated facts must cite ≥1 grounding episode; contradictions flag, never silently overwrite** | Kills hallucinated/injected memories at the consolidation boundary (ADR-029) |
 
 > **Implemented consolidation mechanics (`helix_core/consolidate.py`, `v0.1.1`):**
-> Online `consolidate()` uses `vector_search(k=1)` within `candidate.scope` with fixed cosine thresholds `DUP_THRESHOLD = 0.97` (`NOOP` + reinforce), `UPDATE_THRESHOLD = 0.82` (`UPDATE` or `SUPERSEDE` when contradictory), and `GRAY_LOW = 0.65`. Explicit replacement statements matching `_REPLACEMENT` (`no longer`, `now use/uses`, `switched/moved/migrated to/from`, `replaced by/with`, `instead of`, `used to`) with `best_sim >= GRAY_LOW` and at least one shared subject token deterministically `SUPERSEDE` the prior active memory without calling an LLM; singleton `identity` facts in `[GRAY_LOW, DUP_THRESHOLD)` also supersede cleanly. Bi-temporal `valid_to` is closed on `Status.SUPERSEDED`, leaving history intact and linking `supersedes` / `updates` / `conflicts_with` edges.
+> Online `consolidate()` uses `vector_search(k=1)` within **exactly** `candidate.scope` (global defaults participate only in reads) with fixed cosine thresholds `DUP_THRESHOLD = 0.97` (`NOOP` + reinforce), `UPDATE_THRESHOLD = 0.82` (`UPDATE` retaining the longer text and its matching vector, or `SUPERSEDE` when contradictory), and `GRAY_LOW = 0.65`. Explicit replacement statements matching `_REPLACEMENT` (`no longer`, `now use/uses`, `switched/moved/migrated to/from`, `replaced by/with`, `instead of`, `used to`) with `best_sim >= GRAY_LOW` and at least one shared subject token deterministically `SUPERSEDE` the prior active memory without calling an LLM; singleton `identity` facts in `[GRAY_LOW, DUP_THRESHOLD)` also supersede cleanly. Bi-temporal `valid_to` is closed on `Status.SUPERSEDED`, leaving history intact and linking `supersedes` / `updates` / `conflicts_with` edges.
 
 ---
 

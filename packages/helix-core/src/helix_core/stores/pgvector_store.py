@@ -193,7 +193,13 @@ class PgVectorStore:
         )
 
     def vector_search(
-        self, query_vec, k: int, scope=None, statuses: tuple[str, ...] = ACTIVE
+        self,
+        query_vec,
+        k: int,
+        scope=None,
+        statuses: tuple[str, ...] = ACTIVE,
+        *,
+        include_global: bool = True,
     ) -> list[tuple[str, float]]:
         if tuple(statuses) != ACTIVE:
             raise self._unsupported("statuses")
@@ -202,8 +208,8 @@ class PgVectorStore:
             "JOIN memories m ON m.id=v.id WHERE m.status='active'"
         )
         args: list = [query_vec]
-        if scope:
-            q += " AND (m.scope=%s OR m.scope='global')"
+        if scope is not None:
+            q += " AND (m.scope=%s OR m.scope='global')" if include_global else " AND m.scope=%s"
             args.append(scope)
         q += " ORDER BY v.embedding <=> %s LIMIT %s"
         args += [query_vec, k]

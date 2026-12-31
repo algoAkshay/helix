@@ -2,15 +2,14 @@
 
 ### Take your AI's memory anywhere.
 
-**A local-first, portable, git-like memory layer for every AI coding agent.**
+Helix stores project decisions and preferences in local SQLite. Search from the CLI
+or an MCP client, inspect earlier decisions and export a signed, encrypted snapshot.
+The offline hashing configuration works without an API key.
 
-Helix gives your AI a long-term memory that *belongs to you* — your preferences, projects,
-decisions, and coding style — and lets you carry it across Claude Code, Cursor, Copilot,
-Windsurf, ChatGPT, Gemini, and any MCP-compatible agent. One memory. Every agent. Owned by you.
-
-It runs **$0 and offline by default**: a dependency-free core, an embedded vector + graph store
-in one SQLite file, and a portable, signed, encrypted **`.dna`** strand you can `export`,
-`import`, `merge`, and `push`/`pull` like code.
+Start with [installation](INSTALL.md), [MCP setup](MCP_INTEGRATION.md) and
+[measured results](EVALUATION.md). Version 0.1.1 is an alpha distributed from source.
+PostgreSQL is experimental and live S3 sync was not tested. Design documents below
+include proposals beyond the current implementation.
 
 ## Start here
 
@@ -23,28 +22,3 @@ in one SQLite file, and a portable, signed, encrypted **`.dna`** strand you can 
 
 The decision log (ADRs), roadmap, changelog, and source live in the
 [GitHub repository](https://github.com/algoAkshay/helix).
-
-!!! note "Status & deployment model"
-    Alpha (`v0.1.1`). Core engine, CLI (`helix`), MCP server (`helix-mcp`), and `.dna` codec run
-    locally on your machine over SQLite (`380 passed, 3 skipped` with `[fast]` `numpy`; `379 passed, 4 skipped`
-    pure-stdlib; `5` mocked-`fetch` TypeScript SDK tests). Python packages are validated locally as
-    wheels/sdists and configured for PyPI Trusted Publishing (not yet published to PyPI);
-    optional Postgres (`PgVectorStore`) is experimental and S3 sync is mocked-tested only.
-
-## Install & agent setup (verified from source / built wheels)
-
-```bash
-# Run from a local clone (no fastembed/numpy required)
-pip install -e packages/helix-core -e packages/helix-mcp -e packages/helix-cli
-
-# Or add fastembed (semantic embeddings) / [fast] (NumPy vector screening)
-pip install "packages/helix-core[fast]"
-```
-
-Connect supported agents over MCP (`helix connect <agent>` supports `claude-code`, `claude-desktop`,
-`cursor`, `windsurf`, `vscode`, `gemini`, `zed`, `codex`, or `--path` for custom clients):
-
-```bash
-helix init
-helix connect cursor
-```

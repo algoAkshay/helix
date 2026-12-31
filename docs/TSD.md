@@ -98,7 +98,7 @@ Full reference: [MCP Integration](MCP_INTEGRATION.md). Tools (names are stable, 
 | `memory.search` | `query`, `scope?`, `k?`, `types?` | ranked memories w/ source & confidence | the hot path; p95 < 150 ms |
 | `memory.write` | `content`, `type?`, `scope?`, `source` | created/updated memory ids | runs redact→extract→consolidate |
 | `memory.note` | `text` | ack | low-friction "remember this" |
-| `memory.forget` | `id` or `query` | removed ids | soft-delete + history |
+| `memory.forget` | exact `id` from search | removed ids | soft-delete + history |
 | `memory.list` | `scope?`, `type?`, `limit?` | memories | for inspection |
 | `memory.relate` | `from_id`, `to_id`, `relation` | edge id | graph linking |
 | `memory.context` | `scope?`, `budget_tokens?` | a packed context block | one-call "give me what matters" |
@@ -327,8 +327,7 @@ CI runs the full matrix; the no-key/offline path is tested as a first-class conf
 - **Strand schema version** in `meta`; the codec migrates forward and refuses unknown-newer
   strands with guidance.
 - **MCP surface** is semver'd; agents negotiate the protocol version.
-- **Embedding space** is pinned per strand; changing providers triggers a tracked re-embed,
-  never a silent mismatch.
+- **Embedding space** is pinned per strand. Opening with an incompatible model fails. Import can re-embed when the model or dimension changes.
 
 ---
 

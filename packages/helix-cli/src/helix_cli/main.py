@@ -62,7 +62,11 @@ def main_callback(
 
 
 def _engine() -> Engine:
-    return Engine()
+    try:
+        return Engine()
+    except (RuntimeError, ValueError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
 
 
 @app.command()
@@ -235,10 +239,14 @@ def context(
 
 @app.command()
 def forget(target: str) -> None:
-    """Soft-delete a memory by id or top query match (recoverable via history)."""
+    """Soft-delete by exact ID. Run helix search --json first."""
     eng = _engine()
     removed = eng.forget(target)
-    console.print(f"[magenta]forgot[/] {removed}" if removed else "[dim]nothing matched[/]")
+    console.print(
+        f"[magenta]forgot[/] {removed}"
+        if removed
+        else "[dim]No matching ID. Run helix search --json first.[/]"
+    )
     eng.close()
 
 
@@ -386,11 +394,7 @@ def doctor() -> None:
     for key, val in s.items():
         table.add_row(key, str(val))
     console.print(table)
-    console.print(
-        "[green]OK - running fully local and $0[/]"
-        if not s["fastembed"]
-        else "[green]OK - fastembed available (local embeddings)[/]"
-    )
+    console.print(f"Active embeddings: {s['embedding_model']} ({s['embedding_dim']}d)")
     eng.close()
 
 
@@ -439,6 +443,8 @@ def verify(file: str) -> None:
     console.print(f"signature: {sig}   integrity hash: {dbh}")
     console.print(f"signed by: [dim]{v['pubkey']}[/]")
     eng.close()
+    if not (v["signature_valid"] and v["db_hash_valid"]):
+        raise typer.Exit(1)
 
 
 @app.command(name="import")
@@ -618,7 +624,7 @@ def review(as_json: bool = typer.Option(False, "--json")) -> None:
 
 @app.command()
 def erase(target: str) -> None:
-    """Irreversibly erase a fact + cascade (GDPR). Unlike `forget`, this cannot be undone."""
+    """Irreversibly erase by exact ID and cascade. Run helix search --json first."""
     eng = _engine()
     res = eng.erase(target)
     if res["erased"]:
@@ -626,7 +632,7 @@ def erase(target: str) -> None:
             f"[magenta]erased[/] {res['id']} (tombstoned; {res['dependents_flagged']} derived flagged)"
         )
     else:
-        console.print("[dim]nothing matched[/]")
+        console.print("[dim]No matching ID. Run helix search --json first.[/]")
     eng.close()
 
 

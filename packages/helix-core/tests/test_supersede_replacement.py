@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from helix_core.config import Config
 from helix_core.consolidate import GRAY_LOW, UPDATE_THRESHOLD, consolidate
 from helix_core.embed import cosine
@@ -158,3 +160,52 @@ def test_history_of_shows_superseded_and_current(tmp_path):
     assert len(timeline["current"]) == 1
     assert "MySQL" in timeline["current"][0]["content"]
     eng.close()
+
+
+@pytest.mark.parametrize("backend", ["sql", "python", "numpy"])
+def test_write_scope_is_exact_but_recall_inherits_global(tmp_path, monkeypatch, backend):
+    from helix_core.stores import sqlite_store
+
+    monkeypatch.setenv("HELIX_VEC_CACHE_MAX_BYTES", "0" if backend == "sql" else "10000000")
+    if backend == "numpy":
+        pytest.importorskip("numpy")
+        monkeypatch.delenv("HELIX_DISABLE_NUMPY", raising=False)
+        assert sqlite_store._load_numpy() is not None
+    else:
+        monkeypatch.setattr(sqlite_store, "_load_numpy", lambda: None)
+    eng = _eng(tmp_path)
+    try:
+        text = "We use Postgres for billing."
+        scope = "project:billing"
+        shared = eng.remember(text)[0].memory_id
+        original = eng.store.get_memory(shared)
+        local = eng.remember(text, scope=scope)[0]
+        assert local.op == "ADD" and local.memory_id != shared
+        assert eng.remember(text, scope=scope)[0].op == "NOOP"
+        changed = eng.remember("We now use MySQL for billing, no longer Postgres.", scope=scope)[0]
+        assert changed.op == "SUPERSEDE"
+        assert eng.store.get_memory(local.memory_id).status == Status.SUPERSEDED
+        assert eng.store.get_memory(shared) == original
+        visible = {h.memory.id for h in eng.recall("billing", scope=scope)}
+        assert {shared, changed.memory_id} <= visible
+    finally:
+        eng.close()
+
+
+def test_shorter_update_keeps_vector_for_retained_text(tmp_path):
+    eng = _eng(tmp_path)
+    try:
+        content = "We use Postgres for the billing service in production."
+        mid = eng.remember(content)[0].memory_id
+        original = eng.store.get_memory(mid)
+        vec = eng.embedder.embed([original.content])[0]
+        candidate = CandidateFact(type=original.type, scope=original.scope, content="Shorter fact")
+        with eng.store.tx():
+            result = consolidate(
+                eng.store, candidate, _vector_at_sim(vec, 0.9), Provenance(agent="test")
+            )
+        assert result.op == "UPDATE"
+        assert eng.store.get_memory(mid).content == original.content
+        assert eng.store.vector_search(vec, 1)[0][1] == pytest.approx(1.0)
+    finally:
+        eng.close()

@@ -1,7 +1,8 @@
 # helix-mcp
 
-The Helix MCP server — the universal interface that lets *any* MCP-compatible agent (Claude
-Code, Cursor, Copilot, Windsurf, ChatGPT desktop) read and write the same local memory.
+Each stdio client runs a server against a local SQLite database. Live validation
+covered Codex and the Python MCP SDK. Other client configuration templates do
+not establish live compatibility.
 
 Run it (installed): `helix-mcp serve --stdio`. From source: `python -m helix_mcp.server`.
 Wire it into an agent with `helix connect <agent>` (Claude Code / Cursor / Windsurf / VS Code /

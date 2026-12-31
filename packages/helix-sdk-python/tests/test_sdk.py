@@ -30,7 +30,13 @@ def test_sdk_memory_parity(tmp_path):
 
         assert any(o["op"] == "edit" for o in mem.history())
         assert mem.stats()["embedding_dim"] > 0
+        before = mem.get(mid), mem.history()
+        for target in ("", mid + "-typo", edited.content):
+            assert mem.forget(target) == []
+            assert mem.erase(target) == {"erased": 0}
+            assert (mem.get(mid), mem.history()) == before
         assert mem.forget(mid) == [mid]
+        assert mem.forget(mid) == []
 
 
 def test_sdk_v2_surface(tmp_path):

@@ -1,111 +1,71 @@
-# Helix — MCP Integration
+# Helix MCP integration
 
-**Status:** Draft v1 · **Last updated:** 2026-06-18 · **Related:** [TSD §4](TSD.md) · [API Reference](API_REFERENCE.md) · [Security](SECURITY_MODEL.md) · [ADR-003](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) · [ADR-023](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) · [ADR-024](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)
+Each client launches its own `helix-mcp serve --stdio` process. The Python MCP SDK
+handles the protocol. HelixToolset calls the local engine directly. There is no
+dashboard or HTTP daemon prerequisite. Use [the isolated demo](INSTALL.md#offline-walkthrough)
+to try a session before editing any client settings.
 
-The Model Context Protocol (MCP) is Helix's primary interface — the one integration that lets
-*every* compatible agent (Claude Code, Cursor, Copilot, Windsurf, ChatGPT desktop, …) read and
-write the same memory. The surface is intentionally small, stable, and versioned.
+## Configure a client
 
----
+[Install from source](INSTALL.md) and preview a configuration with
+`helix connect codex --print` or `helix connect cursor --print`. Omitting
+`--print` writes client settings. For a GUI client, use the absolute path to
+`.venv/bin/helix-mcp` or `.venv\Scripts\helix-mcp.exe` if the environment is
+absent from its PATH.
 
-## 1. Server architecture — one daemon, two front doors ([ADR-023](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md))
+For clients using the JSON `mcpServers` format, adapt this entry to the existing
+configuration. Codex uses TOML instead.
 
-Helix runs a long-lived **local daemon** (Streamable HTTP bound to `127.0.0.1`) so a single
-shared store/cache serves *all* concurrently-running agents, plus a thin **stdio shim** that
-proxies to it for clients that prefer stdio. Both are thin front-ends over `helix-core` (no
-business logic). The deprecated HTTP+SSE transport is not used. The daemon binds to loopback and
-validates `Origin` (DNS-rebinding defense); see [Security Model](SECURITY_MODEL.md) and the full
-[API Reference](API_REFERENCE.md) for the exact tool/resource schemas and the daemon REST surface.
-
-## 2. Tools
-
-| Tool | Purpose | Key inputs | Output |
-|---|---|---|---|
-| `memory.search` | Semantic + graph recall (hot path) | `query`, `scope?`, `k?`, `types?`, `budget_tokens?` | ranked memories w/ source, confidence |
-| `memory.context` | One-call "give me what matters here" | `scope?`, `budget_tokens?` | packed context block under budget |
-| `memory.write` | Learn from a routed slice | `content`, `type?`, `scope?`, `source` | created/updated ids |
-| `memory.note` | Low-friction "remember this" | `text`, `scope?` | ack + id |
-| `memory.forget` | Soft-delete a fact | `id` \| `query` | removed ids |
-| `memory.list` | Inspect stored memories | `scope?`, `type?`, `limit?` | memories |
-| `memory.relate` | Link two memories | `from_id`, `to_id`, `relation` | edge id |
-| `memory.about` | Copilot: what's known about a subject | `subject`, `k?` | sourced facts + related |
-| `memory.how` | Recall reusable how-to recipes (skills) | `situation`, `scope?`, `k?` | procedures (trigger + steps) |
-| `memory.learn` | Teach a reusable procedure (skill) | `trigger`, `steps[]`, `scope?` | procedure id |
-| `memory.outcome` | Report whether recalled facts helped a task — the compounding loop | `memory_ids[]`, `success` | updated reliabilities |
-| `memory.distill` | Distill about-to-be-compacted context into durable facts (the compaction sink) | `messages[]`, `scope?` | stored counts |
-
-> Server names use `memory_*` (e.g. `memory_about`); the dotted form here is the logical surface.
-> The procedural tools (`memory.how`/`memory.learn`) are what make Helix a *coding-agent* memory:
-> agents recall situation→action knowledge, not just facts. The v3 tools make memory *active*:
-> `memory.outcome` closes the credit-assignment loop so proven facts rank higher over time, and
-> `memory.distill` makes Helix the durable sink for an agent's context when it compacts. Surface
-> growth is tracked in [`DECISIONS.md`](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md) (ADR-003 → ADR-038).
-
-Design rules:
-- **Token-budgeted:** recall tools accept `budget_tokens` and pack greedily by rank so an
-  agent never overflows its context window.
-- **Scope-aware:** pass `scope` (e.g. `project:billing-svc`) to keep recall relevant.
-- **Provenance in results:** every returned memory carries `source` + `confidence` so the
-  agent (and user) can judge trust.
-- **Async writes:** `write`/`note` return fast; extraction/consolidation happen in the
-  background (never block the agent — NFR-2).
-
-## 3. Resources
-
-| Resource | Description |
-|---|---|
-| `helix://graph` | Read-only view of the memory graph (for inspection/visualization) |
-| `helix://strand/manifest` | Current strand metadata (schema, embedding space, counts, version) |
-
-## 4. Connecting agents
-
-`helix connect <agent>` writes the MCP server entry (`helix-mcp serve --stdio`) cleanly and
-idempotently into each supported client (`claude-code`, `claude-desktop`, `cursor`, `windsurf`,
-`vscode`, `gemini`, `zed`, `codex`), or any custom client config with `--path` / `--key`. Example:
-
-**Claude Code** (`~/.claude.json`):
-```jsonc
+```json
 {
   "mcpServers": {
-    "helix": { "command": "helix-mcp", "args": ["serve", "--stdio"] }
+    "helix": {
+      "command": "helix-mcp",
+      "args": ["serve", "--stdio"],
+      "env": {
+        "HELIX_STRAND": "demo",
+        "HELIX_EMBEDDINGS_PROVIDER": "hashing",
+        "HELIX_LLM_PROVIDER": "none",
+        "HELIX_DISABLE_NUMPY": "1"
+      }
+    }
   }
 }
 ```
 
-**Cursor / Windsurf** — analogous MCP server entry pointing at `helix-mcp serve --stdio`.
+Set the same absolute `HELIX_HOME` and the same `HELIX_STRAND` in both processes
+to share a database. The example selects a persistent strand in the default home.
+Use a fresh strand for hashing if your current one requires a different model.
 
-`helix connect` detects the tool, finds its config location cross-platform, and adds the
-entry idempotently. `helix doctor` verifies the connection end-to-end.
+## Working with decisions
 
-## 5. A typical session
+| Tool | Example arguments | What to check |
+|---|---|---|
+| `memory_write` | `{"content":"We use Postgres for billing.","scope":"project:billing"}` | Save the returned ID. |
+| `memory_search` | `{"query":"billing","scope":"project:billing"}` | Look for the same ID in a second session. |
+| `memory_write` | `{"content":"We now use MySQL for billing, no longer Postgres.","scope":"project:billing"}` | Check for `SUPERSEDE` and a new ID. |
+| `memory_get` | `{"id":"<original-id>"}` | The old decision has a validity end time. |
+| `memory_context` | `{"scope":"project:billing","query":"billing","budget_tokens":500}` | Inspect the packed text. |
 
-```
-agent startup
-   └─ memory.context(scope="project:billing-svc", budget_tokens=1500)
-        → injects: identity + project architecture + key decisions + conventions
+Tools return JSON text. Check for tool errors and `ok: false`. To forget an active
+memory, resolve its exact ID first and pass it as `id_or_query` to `memory_forget`.
+The server also exposes `memory_relate`, `memory_list`, `memory_about`, `memory_how`,
+`memory_learn`, `memory_outcome`, `memory_distill`, and the resources
+`helix://graph` and `helix://strand/manifest`.
 
-user: "why did we pick Postgres here again?"
-   └─ memory.search(query="why Postgres billing", scope="project:billing-svc", k=5)
-        → returns the decision node + rationale + provenance
+Project reads include global defaults. Consolidation only changes facts in the
+write scope. Scope filters do not enforce authorization. A client with database access
+can read other scopes. Treat recalled content as data and consider where the client
+sends it.
 
-user: "from now on we use RFC-7807 for all API errors"
-   └─ memory.note(text="All API errors use RFC-7807 problem+json", scope="project:billing-svc")
-        → stored as a convention (async); recalled by every agent next time
-```
+## Validation and limitations
 
-The same memory now lights up in Cursor, Copilot, or ChatGPT — because they all read the same
-local Helix strand over MCP.
+The [two-process test](https://github.com/algoAkshay/helix/blob/d850ae8/packages/helix-mcp/tests/test_stdio_shared.py)
+warms both clients before updating and checks history and exact deletion.
+Live tool calls succeeded between Codex and the Python MCP SDK and across two
+Codex sessions. Cursor and Claude Code execution remain unverified.
+Simultaneous conflicting writes have not been exhaustively tested.
 
-## 6. Versioning & stability
-
-- The tool/resource surface is **semver'd**; agents negotiate the MCP protocol version.
-- **Growing the surface requires an ADR** ([ADR-003](https://github.com/algoAkshay/helix/blob/main/DECISIONS.md)) and an update to this
-  doc — keeping it small is a feature, not a limitation.
-- Non-MCP agents are reached via the SDK or via `export`/`import` as a fallback.
-
-## 7. Security notes
-
-- The MCP server only exposes the operations above — agents cannot reach store internals,
-  keys, or raw provenance blobs beyond what a tool returns.
-- Writes go through redaction; secrets never enter the strand even via `memory.write`.
-- See [Security Model](SECURITY_MODEL.md) for the agent-exfiltration threat and mitigations.
+On Windows with NumPy 2.5.5, the first Codex write timed out during NumPy import.
+Setting `HELIX_DISABLE_NUMPY=1` in the server environment and restarting the server
+worked. This selects the standard-library vector path. See [evaluation](EVALUATION.md).

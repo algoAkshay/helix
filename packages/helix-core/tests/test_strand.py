@@ -308,3 +308,27 @@ def test_cli_verify_and_import_corrupted_dna(tmp_path, monkeypatch):
     assert "Traceback" not in i_res.output
     assert "not a valid .dna strand" in i_res.output
     assert len(i_res.output.strip().splitlines()) == 1
+
+
+def test_replace_refuses_wrong_dimension_without_conversion(tmp_path):
+    source = _engine(tmp_path / "source")
+    source.remember("Synthetic source uses Redis.")
+    # Simulate an older revision that used the same model identifier at a different width.
+    with source.store.tx() as conn:
+        conn.execute("UPDATE vectors SET dim=128, data=substr(data,1,512)")
+    source.store.set_meta("embedding_dim", "128")
+    path = tmp_path / "incoming.dna"
+    source.export_strand(str(path), passphrase=PW)
+    source.close()
+    dest = _engine(tmp_path / "dest")
+    try:
+        original = dest.remember("Synthetic destination uses Postgres.")[0].memory_id
+        with pytest.raises(ValueError, match="HELIX_STRAND"):
+            dest.import_strand(path, passphrase=PW, replace=True, reembed=False)
+        assert dest.recall("Postgres")[0].memory.id == original
+        result = dest.import_strand(path, passphrase=PW, replace=True)
+        assert result["reembedded"] == 1
+        assert dest.store.get_meta("embedding_dim") == str(dest.embedder.dim)
+        assert "Redis" in dest.recall("Redis")[0].memory.content
+    finally:
+        dest.close()
